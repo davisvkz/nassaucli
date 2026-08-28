@@ -54,6 +54,30 @@ nassau raw post /caminho --data '{"x":1}'
 nassau raw screenservice PortalAcademico/Bloco/GetNotas --input '{"periodo":"2025.1"}'
 ```
 
+## AVA — Sala de aula virtual (Ser Connect)
+
+A sala de aula virtual (`serconnect.sereducacional.com`) é acessada pelo mesmo
+SSO (sem senha). O grupo `ava` lista o conteúdo e **baixa as aulas/materiais**.
+
+```bash
+nassau ava login                 # autentica e mostra a disciplina atual
+nassau ava unidades --table      # lista as unidades
+nassau ava conteudo              # arquivos/vídeos da disciplina
+nassau ava conteudo --unidade <uuid>   # vídeos + SCORM de uma unidade
+nassau ava progresso | professores | calendario --data 2026-08-01 | tutoriais | weblinks
+nassau ava raw /units/<uuid>     # GET cru na API de conteúdo
+
+# baixar (vídeos em MP4 + arquivos/ebooks)
+nassau ava baixar --unidade <uuid> --saida ./aulas
+nassau ava baixar --tudo --tipo todos --quality max --saida ./aulas
+#   --tipo video|arquivo|todos   --quality max|1080p|720p|480p|360p|240p
+```
+
+Organiza em `./aulas/<disciplina>/<unidade>/…` (arquivos da disciplina em
+`_material/`) e **pula o que já foi baixado**. Vídeos vêm do player
+Sambatech/Spalla resolvidos para MP4 assinado; arquivos vêm de URLs S3
+assinadas. Se algum vídeo usar HLS, cai para `ffmpeg` (se instalado).
+
 ## Notas
 
 - API interna não documentada (screenservices OutSystems) — pode mudar sem

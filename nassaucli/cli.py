@@ -8,7 +8,7 @@ import argparse
 import sys
 
 from nassaucli import __version__, endpoints
-from nassaucli.commands import auth_cmds, portal_cmds, raw_cmds
+from nassaucli.commands import auth_cmds, ava_cmds, portal_cmds, raw_cmds
 from nassaucli.constants import DEFAULT_HOST, HOST_SEREDUC
 from nassaucli.output import error
 
@@ -92,6 +92,53 @@ def build_parser() -> argparse.ArgumentParser:
     rs.add_argument("--csrf", help="X-CSRFToken, se exigido.")
     _add_common(rs)
     rs.set_defaults(func=raw_cmds.cmd_raw_screenservice)
+
+    # --- ava (sala de aula virtual — Ser Connect) ---
+    pa = sub.add_parser("ava", help="Sala de aula virtual (AVA / Ser Connect).")
+    asub = pa.add_subparsers(dest="ava_action", required=True)
+
+    a = asub.add_parser("login", help="Autentica no AVA e mostra a disciplina atual.")
+    _add_common(a); a.set_defaults(func=ava_cmds.cmd_login)
+
+    a = asub.add_parser("disciplina", help="Disciplina atual (árvore de conteúdo).")
+    a.add_argument("--light", action="store_true", help="Versão enxuta (sem a árvore).")
+    _add_common(a); a.set_defaults(func=ava_cmds.cmd_disciplina)
+
+    a = asub.add_parser("unidades", help="Lista as unidades da disciplina atual.")
+    _add_common(a); a.set_defaults(func=ava_cmds.cmd_unidades)
+
+    a = asub.add_parser("conteudo", help="Lista conteúdos (vídeos/arquivos); --unidade p/ detalhe.")
+    a.add_argument("--unidade", help="UUID da unidade para listar vídeos/SCORM.")
+    _add_common(a); a.set_defaults(func=ava_cmds.cmd_conteudo)
+
+    a = asub.add_parser("progresso", help="Progresso na disciplina.")
+    _add_common(a); a.set_defaults(func=ava_cmds.cmd_progresso)
+
+    a = asub.add_parser("professores", help="Professores/mediadores da disciplina.")
+    _add_common(a); a.set_defaults(func=ava_cmds.cmd_professores)
+
+    a = asub.add_parser("calendario", help="Resumo do calendário.")
+    a.add_argument("--data", help="start_date (YYYY-MM-DD).")
+    _add_common(a); a.set_defaults(func=ava_cmds.cmd_calendario)
+
+    a = asub.add_parser("tutoriais", help="Tutoriais.")
+    _add_common(a); a.set_defaults(func=ava_cmds.cmd_tutoriais)
+
+    a = asub.add_parser("weblinks", help="Weblinks da disciplina.")
+    _add_common(a); a.set_defaults(func=ava_cmds.cmd_weblinks)
+
+    a = asub.add_parser("raw", help="GET cru em um path da API de conteúdo do AVA.")
+    a.add_argument("path", help="ex.: /discipline  ou  /units/<uuid>")
+    _add_common(a); a.set_defaults(func=ava_cmds.cmd_raw)
+
+    a = asub.add_parser("baixar", help="Baixa vídeos (MP4) e arquivos (PDF/ebook) para uma pasta.")
+    a.add_argument("--unidade", help="UUID da unidade a baixar.")
+    a.add_argument("--tudo", action="store_true", help="Baixa todas as unidades da disciplina.")
+    a.add_argument("--tipo", choices=["video", "arquivo", "todos"], default="todos",
+                   help="O que baixar (padrão: todos).")
+    a.add_argument("--saida", default="./aulas", help="Pasta de saída (padrão: ./aulas).")
+    a.add_argument("--quality", default="max", help="Resolução do vídeo: max|1080p|720p|480p.")
+    _add_common(a); a.set_defaults(func=ava_cmds.cmd_baixar)
 
     return parser
 
