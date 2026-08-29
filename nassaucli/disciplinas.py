@@ -189,10 +189,43 @@ def _rebobinar_pagina_1(portal, html, pausa):
     return html, pagina_atual  # sem link p/ página 1 (raro); segue do que tem
 
 
+def _iter_paginas(portal, html, pagina, max_paginas, pausa):
+    """Passeia as páginas de `wtList_disciplinasAtual` a partir de
+    `(html, pagina)`, devolvendo `(pagina, html, state)` pra cada uma —
+    `state` é o form_state JÁ CALCULADO daquela página, pronto pro postback
+    que o chamador precisar disparar (ex.: `selecionar` clicando o botão de
+    uma disciplina achada nela).
+
+    `_form_state(html)` é calculado no INÍCIO de cada iteração, mesmo na
+    última página (onde não vai ser usado pra avançar) — preserva o
+    comportamento de hoje de levantar `DisciplinaError` se `__OSVSTATE`
+    sumir mesmo na última página, em vez de terminar em silêncio.
+
+    Para quando não há próxima página, quando `max_paginas` é atingido, ou
+    quando o marcador da lista some depois de um postback (sessão caiu no
+    meio do passeio) — este último caso ANTES só existia em `listar`;
+    unificado aqui, passa a valer também pra `selecionar` (que hoje, sem
+    ele, deixaria a proxima iteração falhar com o erro genérico de
+    `_form_state` em vez de terminar a busca de forma limpa — comportamento
+    verificado como não coberto por nenhum teste existente).
+    """
+    while True:
+        state = _form_state(html)
+        yield pagina, html, state
+        links = _page_links(html)
+        prox = next((l for l in links if l["pagina"] == pagina + 1), None)
+        if not prox or pagina >= max_paginas:
+            return
+        time.sleep(pausa)
+        html = postback(portal, state, prox["widget_name"]).text
+        if LIST_MARKER not in html:
+            return
+        pagina += 1
+
+
 def listar(portal, max_paginas=MAX_PAGINAS, pausa=PAUSA_PADRAO, *, bruto=False):
     """Todas as disciplinas do semestre, percorrendo a paginação da lista."""
-    resp = portal.get(MEU_CURSO_PATH, host=HOST_ALUNO, timeout=90)
-    html = resp.text
+    html = portal.get(MEU_CURSO_PATH, host=HOST_ALUNO, timeout=90).text
     if LIST_MARKER not in html:
         raise DisciplinaError(
             f"{MEU_CURSO_PATH} não trouxe a lista de disciplinas "
@@ -200,24 +233,14 @@ def listar(portal, max_paginas=MAX_PAGINAS, pausa=PAUSA_PADRAO, *, bruto=False):
         )
     html, pagina = _rebobinar_pagina_1(portal, html, pausa)
     out, vistos = [], set()
-    while True:
-        state = _form_state(html)
-        for row in parse_rows(html, bruto=bruto):
+    for pagina, pg_html, _state in _iter_paginas(portal, html, pagina, max_paginas, pausa):
+        for row in parse_rows(pg_html, bruto=bruto):
             chave = textmatch.norm(row["nome"])
             if chave in vistos:
                 continue
             vistos.add(chave)
             row["pagina"] = pagina
             out.append(row)
-        links = _page_links(html)
-        prox = next((l for l in links if l["pagina"] == pagina + 1), None)
-        if not prox or pagina >= max_paginas:
-            break
-        time.sleep(pausa)
-        html = postback(portal, state, prox["widget_name"]).text
-        if LIST_MARKER not in html:
-            break
-        pagina += 1
     return out
 
 
@@ -235,21 +258,12 @@ def selecionar(portal, nome, max_paginas=MAX_PAGINAS, pausa=PAUSA_PADRAO):
             "Sessão caiu? Rode `nassau login-cookie`."
         )
     html, pagina = _rebobinar_pagina_1(portal, html, pausa)
-    while True:
-        state = _form_state(html)
-        for row in parse_rows(html):
+    for pagina, pg_html, state in _iter_paginas(portal, html, pagina, max_paginas, pausa):
+        for row in parse_rows(pg_html):
             if combina(row["nome"], nome):
                 r = postback(portal, state, row["widget_name"])
                 final = str(getattr(r, "url", "") or "")
                 navegou = "serconnect.sereducacional.com" in final
                 return {"linha": row, "http": r.status_code, "url_final": final,
                         "navegou_para_ava": navegou}
-        links = _page_links(html)
-        prox = next((l for l in links if l["pagina"] == pagina + 1), None)
-        if not prox or pagina >= max_paginas:
-            raise DisciplinaError(
-                f"Disciplina não encontrada na lista do portal: {nome!r}"
-            )
-        time.sleep(pausa)
-        html = postback(portal, state, prox["widget_name"]).text
-        pagina += 1
+    raise DisciplinaError(f"Disciplina não encontrada na lista do portal: {nome!r}")
