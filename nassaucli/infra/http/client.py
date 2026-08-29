@@ -8,7 +8,8 @@ senha.
 from typing import Dict, List, Optional
 
 from nassaucli import sso
-from nassaucli.constants import DEFAULT_HOST, USER_AGENT
+from nassaucli.constants import DEFAULT_HOST
+from nassaucli.infra.http import curl_session
 
 LOGIN_MARKERS = ("/IdP/Login.aspx", "/LoginSelector.aspx")
 
@@ -24,21 +25,13 @@ class AuthExpiredError(TransportError):
 class Client:
     def __init__(self, cookies: Optional[List[Dict]] = None, host: str = DEFAULT_HOST):
         try:
-            from curl_cffi import requests as cffi_requests  # noqa: WPS433
+            self._session = curl_session.create_portal()
         except ImportError as exc:  # pragma: no cover
             raise TransportError(
                 "curl_cffi não instalado. Reinstale a CLI com `uv tool install --editable .`"
             ) from exc
 
         self._host = host
-        self._session = cffi_requests.Session(impersonate="chrome")
-        self._session.headers.update(
-            {
-                "User-Agent": USER_AGENT,
-                "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
-                "Accept": "text/html,application/xhtml+xml,application/json,*/*;q=0.8",
-            }
-        )
         for c in cookies or []:
             try:
                 self._session.cookies.set(

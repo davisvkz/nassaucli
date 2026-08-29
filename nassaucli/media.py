@@ -28,7 +28,7 @@ import subprocess
 import sys
 from urllib.parse import parse_qs, urljoin, urlparse
 
-from curl_cffi import requests as _cffi
+from nassaucli.infra.http import curl_session
 
 SPALLA_CONFIG = "https://beyond.spalla.io/cache/config/{vid}"
 _LADDER = [240, 360, 480, 720, 1080]
@@ -58,7 +58,7 @@ def resolve_video(embed_url, client=None, quality="max"):
     quality: 'max' (maior bitrate) ou '1080p'/'720p'/'480p'/'360p'/'240p'.
     """
     vid = _video_id(embed_url)
-    s = _cffi.Session(impersonate="chrome")
+    s = curl_session.create()
     s.headers.update({
         "Referer": f"https://beyond.spalla.io/player/?video={vid}",
         "Origin": "https://beyond.spalla.io",
@@ -134,8 +134,7 @@ def download(url, dest_path, client=None):
     if client is not None:
         s = client._session
     else:
-        from curl_cffi import requests as cffi_requests
-        s = cffi_requests.Session(impersonate="chrome")
+        s = curl_session.create()
 
     r = s.get(url, stream=True, timeout=600)
 

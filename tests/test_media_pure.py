@@ -5,6 +5,7 @@ falsas — sem tocar rede, ffmpeg ou filesystem real (usa `tmp_path`)."""
 import pytest
 
 from nassaucli import media
+from nassaucli.infra.http import curl_session
 
 
 class _Resp:
@@ -244,9 +245,9 @@ class _FakeCffiSession:
 
 
 def test_resolve_video_returns_error_dict_on_non_200(monkeypatch):
-    monkeypatch.setattr(media._cffi, "Session", lambda impersonate=None: _FakeCffiSession(
-        _Resp(status_code=500, content=b"")
-    ))
+    monkeypatch.setattr(
+        curl_session, "create", lambda: _FakeCffiSession(_Resp(status_code=500, content=b""))
+    )
     out = media.resolve_video("https://beyond.spalla.io/player/?video=abc")
     assert out["mp4"] is None
     assert "error" in out
@@ -260,9 +261,7 @@ def test_resolve_video_returns_error_dict_when_config_lacks_uuid_or_cdns(monkeyp
         def json(self):
             return {"sp_maior_bitrate": 1080}
 
-    monkeypatch.setattr(
-        media._cffi, "Session", lambda impersonate=None: _FakeCffiSession(_JsonResp())
-    )
+    monkeypatch.setattr(curl_session, "create", lambda: _FakeCffiSession(_JsonResp()))
     out = media.resolve_video("https://beyond.spalla.io/player/?video=abc")
     assert out["error"] == "config sem uuid/cdn"
 
@@ -283,9 +282,7 @@ def test_resolve_video_picks_max_bitrate_and_builds_mp4_url(monkeypatch):
                 "lm_live_nome": "Aula 1",
             }
 
-    monkeypatch.setattr(
-        media._cffi, "Session", lambda impersonate=None: _FakeCffiSession(_JsonResp())
-    )
+    monkeypatch.setattr(curl_session, "create", lambda: _FakeCffiSession(_JsonResp()))
     out = media.resolve_video("https://beyond.spalla.io/player/?video=abc")
     assert out["bitrate"] == 1080
     assert out["mp4"] == "https://cdn2/uuid1/uuid1-1080p.mp4?sjwt=tok"  # maior peso primeiro
@@ -304,9 +301,7 @@ def test_resolve_video_maior_menor_que_menor_usa_fallback_maior(monkeypatch):
                 "lm_live_cdns": [{"URL": "https://cdn1/", "Peso": 1}],
             }
 
-    monkeypatch.setattr(
-        media._cffi, "Session", lambda impersonate=None: _FakeCffiSession(_JsonResp())
-    )
+    monkeypatch.setattr(curl_session, "create", lambda: _FakeCffiSession(_JsonResp()))
     out = media.resolve_video("https://beyond.spalla.io/player/?video=abc")
     assert out["available"] == [200]
     assert out["bitrate"] == 200
