@@ -4,7 +4,6 @@ import json
 import sys
 import uuid
 
-from nassaucli.auth import get_client
 from nassaucli.errors import CliError
 from nassaucli.output import emit
 
@@ -31,30 +30,33 @@ def _render(resp, table):
     emit({"status": resp.status_code, "url": str(resp.url), "text": resp.text}, table=table)
 
 
-def cmd_raw_get(args):
-    client = get_client(args.account, host=args.host)
-    resp = client.get(args.path)
+def cmd_raw_get(ctx):
+    args = ctx.args
+    portal = ctx.c.portal(host=args.host)
+    resp = portal.get(args.path)
     _render(resp, args.table)
     return 0
 
 
-def cmd_raw_post(args):
+def cmd_raw_post(ctx):
+    args = ctx.args
     try:
         body = _load_data(args.data)
     except (ValueError, OSError) as exc:
         raise CliError(f"--data inválido: {exc}", 2) from exc
-    client = get_client(args.account, host=args.host)
-    resp = client.post(args.path, json_body=body)
+    portal = ctx.c.portal(host=args.host)
+    resp = portal.post(args.path, json_body=body)
     _render(resp, args.table)
     return 0
 
 
-def cmd_raw_screenservice(args):
+def cmd_raw_screenservice(ctx):
     """Monta o envelope OutSystems e chama um screenservice.
 
-    args.ref no formato `<Module>/<Block>/<Action>`. O path final vira
+    ctx.args.ref no formato `<Module>/<Block>/<Action>`. O path final vira
     `/<Module>/screenservices/<Module>/<Block>/<Action>`.
     """
+    args = ctx.args
     parts = [p for p in args.ref.split("/") if p]
     if len(parts) < 3:
         raise CliError("Ref deve ser <Module>/<Block>/<Action>", 2)
@@ -81,7 +83,7 @@ def cmd_raw_screenservice(args):
     else:
         headers.setdefault("X-CSRFToken", str(uuid.uuid4()))
 
-    client = get_client(args.account, host=args.host)
-    resp = client.post(path, json_body=envelope, headers=headers)
+    portal = ctx.c.portal(host=args.host)
+    resp = portal.post(path, json_body=envelope, headers=headers)
     _render(resp, args.table)
     return 0

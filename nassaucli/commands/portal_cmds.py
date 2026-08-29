@@ -8,11 +8,11 @@ redireciona/erra, reporta o status.
 from urllib.parse import urlsplit
 
 from nassaucli import endpoints, extract
-from nassaucli.auth import get_client
 from nassaucli.errors import CliError
 
 
-def run_screen(name, args):
+def run_screen(name, ctx):
+    args = ctx.args
     try:
         spec = endpoints.get(name)
     except KeyError as exc:
@@ -21,7 +21,7 @@ def run_screen(name, args):
     host = spec.get("host", endpoints.DEFAULT_HOST)
     path = spec["path"]
 
-    portal = get_client(args.account, host=host)
+    portal = ctx.c.portal(host=host)
 
     if spec.get("resolver"):
         from nassaucli import screenparams
@@ -56,6 +56,6 @@ def run_screen(name, args):
 
 
 def make(name):
-    def _cmd(args):
-        return run_screen(name, args)
+    def _cmd(ctx):
+        return run_screen(name, ctx)
     return _cmd

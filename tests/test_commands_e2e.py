@@ -168,10 +168,10 @@ def test_logout_happy_path(run_cli):
 
 
 def test_login_cookie_via_cookie_header_happy_path(run_cli, monkeypatch):
-    """`auth_cmds._probe` usa `from nassaucli.transport import Client` — o
-    nome já fica ligado no namespace do módulo, então o patch precisa ser em
-    `auth_cmds.Client`, não em `transport.Client`."""
-    from nassaucli.commands import auth_cmds
+    """`auth_cmds._probe` recebe o Container (passo 5) e chama
+    `container.build_client(...)` — o seam certo pra falsificar é
+    `Container.build_client`, não mais `transport.Client`/`auth_cmds.Client`."""
+    from nassaucli.cli.container import Container
 
     class _FakeProbeClient:
         def __init__(self, cookies=None, host=None):
@@ -183,7 +183,9 @@ def test_login_cookie_via_cookie_header_happy_path(run_cli, monkeypatch):
         def get_cookies(self):
             return self._cookies
 
-    monkeypatch.setattr(auth_cmds, "Client", _FakeProbeClient)
+    monkeypatch.setattr(
+        Container, "build_client", lambda self, cookies=None, host=None: _FakeProbeClient(cookies)
+    )
     r = run_cli(["login-cookie", "--cookie-header", "a=b; c=d"])
     assert r.code == 0
     payload = json.loads(r.stdout)

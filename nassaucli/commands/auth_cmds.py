@@ -7,15 +7,15 @@ from nassaucli.browser_cookies import extract
 from nassaucli.constants import DEFAULT_HOST
 from nassaucli.errors import CliError
 from nassaucli.output import emit
-from nassaucli.transport import AuthExpiredError, Client
+from nassaucli.transport import AuthExpiredError
 
 # Endpoint autenticado usado para validar/estabelecer a sessão (dispara o SSO).
 VALIDATE_PATH = "/IdPRouter/SelectCourse.aspx"
 
 
-def _probe(cookies):
+def _probe(cookies, container):
     """Constrói um Client, força o SSO e valida. Retorna (dict, client)."""
-    client = Client(cookies=cookies, host=DEFAULT_HOST)
+    client = container.build_client(cookies=cookies, host=DEFAULT_HOST)
     try:
         resp = client.get(VALIDATE_PATH)
         authenticated = "/IdP/Login.aspx" not in str(resp.url)
@@ -29,7 +29,8 @@ def _probe(cookies):
     )
 
 
-def cmd_login_cookie(args):
+def cmd_login_cookie(ctx):
+    args = ctx.args
     if args.cookie_header is not None:
         raw = args.cookie_header
         if raw == "-":
@@ -42,7 +43,7 @@ def cmd_login_cookie(args):
         cookies = extract(browser=args.browser)
         source = f"browser:{args.browser}"
 
-    probe, client = _probe(cookies)
+    probe, client = _probe(cookies, ctx.c)
 
     if not probe["authenticated"]:
         raise CliError(
@@ -63,12 +64,13 @@ def cmd_login_cookie(args):
     }
 
 
-def cmd_whoami(args):
+def cmd_whoami(ctx):
+    args = ctx.args
     sess = session.load_session(args.account)
     if not sess or not sess.get("cookies"):
         raise CliError("Sem sessão ativa. Rode `nassau login-cookie`.", 3)
 
-    probe, client = _probe(sess["cookies"])
+    probe, client = _probe(sess["cookies"], ctx.c)
 
     if not probe["authenticated"]:
         raise CliError("Sessão expirada. Rode `nassau login-cookie` novamente.", 3)
@@ -87,7 +89,8 @@ def cmd_whoami(args):
     }
 
 
-def cmd_logout(args) -> int:
+def cmd_logout(ctx) -> int:
+    args = ctx.args
     account = args.account or session.active_account()
     if not account:
         raise CliError("Nenhuma conta para remover.", 1)
@@ -96,7 +99,8 @@ def cmd_logout(args) -> int:
     return 0 if ok else 1
 
 
-def cmd_accounts(args):
+def cmd_accounts(ctx):
+    args = ctx.args
     if args.accounts_action == "use":
         try:
             session.set_active(args.name)

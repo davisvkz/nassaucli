@@ -10,24 +10,24 @@ from nassaucli import ava as ava_mod
 from nassaucli import disciplinas as disc_mod
 from nassaucli import media
 from nassaucli import session as session_store
-from nassaucli.auth import get_client
 from nassaucli.errors import CliError, UnidadeNaoEncontrada
 from nassaucli.output import emit
 
 
-def _ava(args):
+def _ava(ctx):
+    args = ctx.args
     account = args.account or session_store.active_account()
-    portal = get_client(account)
+    portal = ctx.c.portal()
     return ava_mod.AVA(portal, account=account)
 
 
-def _run(args, fn):
-    return fn(_ava(args))
+def _run(ctx, fn):
+    return fn(_ava(ctx))
 
 
 # --- comandos simples ---
 
-def cmd_login(args):
+def cmd_login(ctx):
     def go(ava):
         ava.prime()
         if not ava.has_ava_cookie():
@@ -40,21 +40,23 @@ def cmd_login(args):
         return {"ok": True, "ava": "serconnect", "disciplina_atual": {
             "uuid": disc.get("uuid"), "name": disc.get("name"), "code": disc.get("code"),
         }}
-    return _run(args, go)
+    return _run(ctx, go)
 
 
-def cmd_disciplina(args):
-    return _run(args, lambda a: a.discipline(light=args.light))
+def cmd_disciplina(ctx):
+    return _run(ctx, lambda a: a.discipline(light=ctx.args.light))
 
 
-def cmd_unidades(args):
+def cmd_unidades(ctx):
     def go(ava):
         disc = ava.discipline()
         return ava_mod.iter_units(disc)
-    return _run(args, go)
+    return _run(ctx, go)
 
 
-def cmd_conteudo(args):
+def cmd_conteudo(ctx):
+    args = ctx.args
+
     def go(ava):
         if args.unidade:
             unit = ava.unit(args.unidade)
@@ -62,35 +64,37 @@ def cmd_conteudo(args):
                     "scorm": unit.get("scorm")}
         disc = ava.discipline()
         return ava_mod.iter_leaves(disc)
-    return _run(args, go)
+    return _run(ctx, go)
 
 
-def cmd_progresso(args):
-    return _run(args, lambda a: a.progress())
+def cmd_progresso(ctx):
+    return _run(ctx, lambda a: a.progress())
 
 
-def cmd_professores(args):
-    return _run(args, lambda a: a.teachers())
+def cmd_professores(ctx):
+    return _run(ctx, lambda a: a.teachers())
 
 
-def cmd_calendario(args):
-    return _run(args, lambda a: a.calendar(args.data or ""))
+def cmd_calendario(ctx):
+    return _run(ctx, lambda a: a.calendar(ctx.args.data or ""))
 
 
-def cmd_tutoriais(args):
-    return _run(args, lambda a: a.tutorials())
+def cmd_tutoriais(ctx):
+    return _run(ctx, lambda a: a.tutorials())
 
 
-def cmd_weblinks(args):
-    return _run(args, lambda a: a.weblinks())
+def cmd_weblinks(ctx):
+    return _run(ctx, lambda a: a.weblinks())
 
 
-def cmd_raw(args):
-    return _run(args, lambda a: a.raw(args.path))
+def cmd_raw(ctx):
+    return _run(ctx, lambda a: a.raw(ctx.args.path))
 
 
-def cmd_disciplinas(args):
+def cmd_disciplinas(ctx):
     """Lista as disciplinas matriculadas no semestre (via MeuCursoHome.aspx)."""
+    args = ctx.args
+
     def go(ava):
         linhas = disc_mod.listar(ava.portal, max_paginas=args.paginas, pausa=args.pausa)
         if not linhas:
@@ -104,17 +108,19 @@ def cmd_disciplinas(args):
             l["atual"] = disc_mod.combina(l["nome"], atual.get("name") or "")
             l["iniciada"] = None  # só sabemos de fato ao tentar trocar
         return linhas
-    return _run(args, go)
+    return _run(ctx, go)
 
 
-def cmd_trocar(args):
+def cmd_trocar(ctx):
     """Troca a disciplina atual do AVA pelo nome informado."""
+    args = ctx.args
+
     def go(ava):
         r = ava.trocar_disciplina(args.nome, pausa=args.pausa)
         return {"ok": True,
                 "de": {"uuid": r["anterior"].get("uuid"), "name": r["anterior"].get("name")},
                 "para": {"uuid": r["atual"].get("uuid"), "name": r["atual"].get("name")}}
-    return _run(args, go)
+    return _run(ctx, go)
 
 
 # --- download ---
@@ -210,11 +216,12 @@ def _totais(itens):
             "erros": len(itens) - ok}
 
 
-def cmd_baixar(args):
+def cmd_baixar(ctx):
+    args = ctx.args
     if getattr(args, "todas_disciplinas", False):
         if args.unidade:
             raise CliError("--unidade não faz sentido com --todas-disciplinas.", 2)
-        return _baixar_todas(args)
+        return _baixar_todas(ctx)
 
     def go(ava):
         if not args.unidade and not args.tudo:
@@ -222,10 +229,12 @@ def cmd_baixar(args):
         disc = ava.discipline()
         return _baixar_disciplina(ava, disc, unidade=args.unidade, tipo=args.tipo,
                                   saida=args.saida, quality=args.quality)
-    return _run(args, go)
+    return _run(ctx, go)
 
 
-def _baixar_todas(args):
+def _baixar_todas(ctx):
+    args = ctx.args
+
     def go(ava):
         linhas = disc_mod.listar(ava.portal, max_paginas=args.paginas, pausa=args.pausa)
         if not linhas:
@@ -270,7 +279,7 @@ def _baixar_todas(args):
         emit({"disciplinas": len(nomes), "falhas": falhas, "saida": args.saida,
               "resultado": resumo}, table=args.table)
         return 0 if falhas == 0 else 4
-    return _run(args, go)
+    return _run(ctx, go)
 
 
 def _dl_video(video, unit_dir, quality):

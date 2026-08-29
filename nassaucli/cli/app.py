@@ -6,6 +6,8 @@ Autenticação por reuso dos cookies do navegador (`login-cookie`).
 
 import sys
 
+from nassaucli.cli.container import Container
+from nassaucli.cli.context import Context
 from nassaucli.cli.errors import GENERIC, CliError
 from nassaucli.cli.parser import build_parser as _build_parser
 from nassaucli.cli.registry import ROOT
@@ -26,8 +28,9 @@ def main(argv=None) -> int:
         if not hasattr(args, attr):
             setattr(args, attr, None)
     spec = getattr(args, "_spec", None)
+    ctx = Context(args=args, c=Container.build(args))
     try:
-        outcome = args.func(args)
+        outcome = args.func(ctx)
     except BrokenPipeError:
         return 0
     except KeyboardInterrupt:

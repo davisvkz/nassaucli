@@ -1,18 +1,18 @@
 """`nassau documentos` — declarações e histórico acadêmico em PDF."""
 
 from nassaucli import documentos as doc_mod
-from nassaucli.auth import get_client
 from nassaucli.errors import CliError
 
 
-def cmd_listar(args):
-    portal = get_client(args.account)
+def cmd_listar(ctx):
+    portal = ctx.c.portal()
     itens = doc_mod.listar(portal)
     return {"documentos": itens}
 
 
-def cmd_baixar(args):
-    portal = get_client(args.account)
+def cmd_baixar(ctx):
+    args = ctx.args
+    portal = ctx.c.portal()
 
     if args.tudo:
         itens = doc_mod.baixar_tudo(portal, args.saida, pausa=args.pausa)
