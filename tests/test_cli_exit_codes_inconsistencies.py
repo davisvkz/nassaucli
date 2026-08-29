@@ -6,10 +6,10 @@ destas durante a migração — elas são dados congelados, não bugs a corrigir
 import json
 
 from nassaucli import ava as ava_mod
+from nassaucli import ava_download
 from nassaucli import disciplinas as disc_mod
 from nassaucli import documentos as doc_mod
 from nassaucli import menu as menu_mod
-from nassaucli.commands import ava_cmds
 from nassaucli.transport import AuthExpiredError
 
 
@@ -129,8 +129,8 @@ def test_baixar_todas_disciplinas_returns_4_on_partial_failure(
         lambda self, light=False: {"uuid": "u1", "name": "Banco de Dados"},
     )
     monkeypatch.setattr(
-        ava_cmds,
-        "_baixar_disciplina",
+        ava_download,
+        "baixar_disciplina",
         lambda ava, disc, **kw: (_ for _ in ()).throw(RuntimeError("falhou")),
     )
 
