@@ -45,6 +45,15 @@ do Ubiqua); um `Authorization: Bearer <ubiqua-access-token>` não muda nada.
 `aluno.uninassau.edu.br` faz XHR/fetch próprio: o resto do tráfego capturado
 é só telemetria (Google Analytics, Clicky, mPulse, Akamai) — não existe API
 JSON escondida em nenhuma outra tela do portal, exceto `serapi.py`.
+
+4ª rodada (navegação dentro do próprio SPA, além da home): `/profile`,
+`/notifications` e `/settings` não existem como rota do front (o React
+Router devolve 404 client-side; nenhum XHR novo é disparado) — só ficam
+os mesmos GETs de sempre (`auth/me`, `discipline`, `discipline/progress`,
+`discipline/teachers`, `calendar/summary`) refeitos a cada troca de rota.
+`progress()`, `teachers()`, `tutorials()` e `weblinks()`, já expostos abaixo,
+cobrem o que essas telas mostrariam. A API de conteúdo do Ser Connect está
+mapeada por completo desde a 2ª rodada.
 """
 
 import time

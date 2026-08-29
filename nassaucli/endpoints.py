@@ -30,6 +30,27 @@ Negociação de Débitos...) é só copy inerte, sem conteúdo carregado.
 sem conteúdo próprio. `/PortalDoFormando/` devolve "Invalid Permissions"
 nesta conta. `/Estagios/EstagioModeloDocumentos.aspx` devolveu >36 MB e
 estourou timeout — ver docstring de `estagios.py`.
+
+4ª rodada de varredura (navegador real, playwright): as 13 telas de `SCREENS`
+que as 3 primeiras rodadas nunca tinham aberto num Chrome de verdade —
+`IDP_ROUTE_LOGIN_ALUNO3`, `TelaRenovacao`, `DuvidasFrequentes`, `MeusDados`
+(com `InicialStep=1`/`2`), `DispensaDeDisciplinasAluno/Solicitacao`,
+`edicaomatriculaautosservico/edicaomatricula`, `ConsultaValordeDisciplina`,
+`idprouter/LinkFromCoexistence` (segunda chamada) e as 5 telas do portal
+legado (`Relatorios`, `AquisicoesRecentes`, `RecomendacaoProfessor`,
+`ReservaRenovacao`, `AtualizaCadastro`) — foram varridas e **nenhuma dispara
+XHR/JSON próprio**. `MeusDados` e `edicaomatricula` disparam um `OsAjax`
+automático no carregamento (`Tab.setStep` / recálculo de "Estimativa de
+valor"), mas é só reafirmar o estado que a query string já pediu no GET —
+não é conteúdo extra, então não precisa do transporte `postback.osajax()`.
+Também sem achado: cliques de leitura nas abas internas de
+`LinkTelaPagamentos.aspx` ("Quitados") e `SobreOCurso.aspx` (período), e a
+navegação dentro do SPA do AVA para `/profile`, `/notifications`, `/settings`
+— rotas que nem existem no front (404 client-side); a API de conteúdo
+(`/discipline/progress`, `/discipline/teachers`, `/tutorials`, `/weblinks`)
+já está toda mapeada em `ava.py`. Conclusão: a superfície JSON do portal
+segue sendo só `serapi.py` + o Ser Connect — não vale reabrir essas telas
+numa 5ª rodada.
 """
 
 from nassaucli.constants import HOST_ALUNO

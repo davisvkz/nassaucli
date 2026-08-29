@@ -281,7 +281,7 @@ entre páginas da listagem — mantém o ritmo educado pedido nas Notas abaixo.
 
 ## O que foi sondado e NÃO existe
 
-Três rodadas de varredura ao vivo (a última com um Chrome real via
+Quatro rodadas de varredura ao vivo (as duas últimas com um Chrome real via
 playwright, capturando toda a rede) confirmaram que os itens abaixo **não têm
 fonte de dados** no portal — não vale a pena pedir de novo sem uma mudança
 visível no site:
@@ -299,7 +299,15 @@ visível no site:
   CANNOT_ACCESS_CONTENT` (outro papel).
 - **Nenhuma tela de `aluno.uninassau.edu.br` tem API JSON própria**, exceto
   `serapi.azurewebsites.net` (`nassau materiais`) — o resto do tráfego que uma
-  página dispara é só telemetria (Analytics, Clicky, mPulse, Akamai).
+  página dispara é só telemetria (Analytics, Clicky, mPulse, Akamai). A 4ª
+  rodada abriu num Chrome real as 13 telas de `SCREENS` que faltavam
+  (`TelaRenovacao`, `DuvidasFrequentes`, `MeusDados` com steps,
+  `DispensaDeDisciplinasAluno`, `edicaomatricula`, `ConsultaValordeDisciplina`,
+  segunda chamada, e as 5 telas do portal legado) e confirmou o mesmo: nada de
+  novo, nem nas abas internas de `LinkTelaPagamentos`/`SobreOCurso`.
+- **Rotas `/profile`, `/notifications`, `/settings` do SPA do AVA**: não
+  existem no front (404 client-side, React Router) — a navegação real
+  confirmou que só disparam os mesmos GETs de sempre.
 
 O **sino de notificações** SAIU desta lista: estava documentado errado (o
 widget testado antes não era o sino de verdade) — ver `nassau notificacoes`
