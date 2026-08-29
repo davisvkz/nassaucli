@@ -1,4 +1,9 @@
+import json
+
+import pytest
+
 from nassaucli import postback
+from tests.conftest import FakeClient, FakeResponse
 
 
 def test_targets_finds_all_declaracoes(relatorios_html):
@@ -40,3 +45,57 @@ def test_targets_sem_alvo_e_ignorado(relatorios_html):
     # deveria aparecer na lista.
     for t in postback.targets(relatorios_html):
         assert t["target"]
+
+
+# --- osajax()/parse_delta() — transporte AJAX achado numa varredura de rede
+# com um Chrome real (playwright): ver docstring do módulo e de
+# nassaucli/notificacoes.py. ---
+
+ALVO_OSAJAX = {"texto": "Notificações",
+               "target": "wt100$wt21$wt5$SatinUIFramework_wt56$block$wtLinkToggle",
+               "arg": "", "mecanismo": "osajax", "oculto": False, "deprecated": False}
+
+
+def test_osajax_monta_ts_ajax_e_headers_de_xhr():
+    client = FakeClient(transcript=[FakeResponse(text="OsJSONUpdate({})")])
+    state = {"__OSVSTATE": "s", "__VIEWSTATE": "v", "__VIEWSTATEGENERATOR": "g"}
+    postback.osajax(client, "/Aluno/MeuCursoHome.aspx", state, ALVO_OSAJAX,
+                    host="aluno.uninassau.edu.br", viewport=(1440, 900))
+    method, path, kw = client.calls[0]
+    assert method == "POST"
+    assert path.startswith("/Aluno/MeuCursoHome.aspx?_ts=")
+    data = kw["data"]
+    assert data["__EVENTTARGET"] == ALVO_OSAJAX["target"]
+    assert data["__AJAX"] == (
+        "1440,900,wt100_wt21_wt5_SatinUIFramework_wt56_block_wtLinkToggle,0,0,0,0,0,0,"
+    )
+    assert kw["headers"]["X-Requested-With"] == "XMLHttpRequest"
+
+
+_DELTA_REAL = (
+    "<script>//<![CDATA[\n"
+    "OsJSONUpdate({\"js\":[\"OsSetRequestInfo('a','b','c')\"]})"
+    "//]]></script>"
+    "<script>//<![CDATA[\n"
+    "OsJSONUpdate("
+    + json.dumps({"outers": {
+        "wt100_wt21_wt5_SatinUIFramework_wt56_block_wtPopupShow": {
+            "inner": "<div class=\"modalCard\">Sem Notificações</div>"
+        }
+    }})
+    + ")//]]></script>"
+)
+
+
+def test_parse_delta_decodifica_o_chunk_com_outers():
+    outers = postback.parse_delta(_DELTA_REAL)
+    assert "Sem Notificações" in outers[
+        "wt100_wt21_wt5_SatinUIFramework_wt56_block_wtPopupShow"
+    ]
+
+
+def test_parse_delta_raises_when_no_chunk_present():
+    """Alvo que não é OsAjax de verdade: a página volta idêntica, sem nenhum
+    chunk OsJSONUpdate — falha alta, não finge sucesso."""
+    with pytest.raises(postback.PostbackError):
+        postback.parse_delta("<html>página normal, sem nada de OsAjax aqui</html>")

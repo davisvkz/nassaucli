@@ -12,9 +12,14 @@ guia de estágio!" — testado ao vivo: é um `__doPostBack` de verdade (não um
 `OsAjax` puro como o sino de notificações), mas o submit de formulário comum
 que resolve todo o resto do projeto devolve a MESMA página, sem link nem
 arquivo — o widget de download deve depender de algum estado client-side que
-o postback simples não reproduz. `baixar_guia()` relata essa falha
+o postback simples não reproduz. Reconfirmado numa varredura de rede com um
+Chrome real (playwright): o clique de verdade no navegador dispara
+`POST /Estagios/Estagios.aspx` (não `/Estagios/`) e **nenhum download
+acontece** (`expect_download` do playwright estourou 25s) — não é limitação
+só do transporte HTTP simples da CLI, o próprio navegador não recebe o
+arquivo com os cookies desta conta. `baixar_guia()` relata essa falha
 explicitamente (`EstagioError`) em vez de fingir sucesso, no mesmo espírito
-do sino/ElasticSearch em `menu.py`; não há workaround conhecido além de
+do ElasticSearch em `menu.py`; não há workaround conhecido além de
 `nassau raw post`. **De propósito não** expõe "Modelos de documentos"
 (`EstagioModeloDocumentos.aspx`): esse GET devolveu >36 MB e estourou timeout
 na sondagem ao vivo (não é uma declaração, é um pacote de anexos); baixe

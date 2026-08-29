@@ -11,14 +11,23 @@ com `--confirmar`, sem retry entre candidatos ambíguos. Itens em `LEITURA`
 são navegação — visualizar/baixar algo que já existe — e toleram tentar os
 candidatos em ordem, como `documentos.baixar` já faz.
 
-Dois widgets testados ao vivo e confirmados como AJAX puro — um `submit` de
-formulário comum devolve a página IDÊNTICA, sem efeito nenhum, por isso não
-entram em `LEITURA`/`MUTANTES`:
-- **Sino de notificações** (alvo `…SatinUIFramework_wt102$block$wt11` na
-  home): `wtCountNotificacoesNaoLidas` fica em 0 e o postback não muda nada.
+**Correção**: uma varredura de rede com um Chrome real (playwright) mostrou
+que o sino de notificações estava documentado errado aqui — o widget testado
+antes (alvo `…SatinUIFramework_wt102$block$wt11`) não é o sino de verdade, é
+outro elemento cujo texto também casa com "Notificações". O sino real
+(`…SatinUIFramework_wt56$block$wtLinkToggle`, ação OutSystems
+`SinoV2.ToggleShowPopup`) FUNCIONA — só que não com `submit()` comum: é
+preciso replicar o envelope AJAX do `OsAjax` (`_ts`, `__AJAX`,
+`X-Requested-With`), capturado byte a byte e implementado em
+`postback.osajax()`/`postback.parse_delta()`. Por isso "Notificações" saiu de
+`LEITURA` — o comando certo é `nassau notificacoes sino` (mais a tela
+dedicada, `nassau notificacoes listar`), em `notificacoes.py`.
+
+Ainda confirmado como AJAX puro sem workaround, este sim sem candidato certo:
 - **Busca global / ElasticSearch** (`wtBtnConsultaES`, `display:none` na
-  home): não há campo de termo na página nem query string que funcione
-  (`?Search=`/`?Termo=`/`?Busca=`/`?q=` — todos devolvem a home inalterada).
+  home): responde ao transporte OsAjax (delta chega), mas não há campo de
+  termo nenhum na página nem query string que funcione (`?Search=`/`?Termo=`/
+  `?Busca=`/`?q=`) — não há o que buscar, mesmo com o transporte certo.
 """
 
 from nassaucli import extract, media, postback, textmatch
@@ -33,7 +42,6 @@ LEITURA = (
     "Portal de estágios",
     "Portal do Formando",
     "Acompanhar Chamados",
-    "Notificações",
 )
 
 MUTANTES = (

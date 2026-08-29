@@ -17,9 +17,11 @@ from nassaucli.commands import (
     estagios_cmds,
     menu_cmds,
     notas_cmds,
+    notificacoes_cmds,
     pagamentos_cmds,
     portal_cmds,
     raw_cmds,
+    serapi_cmds,
 )
 from nassaucli.constants import DEFAULT_HOST, HOST_SEREDUC
 
@@ -325,6 +327,39 @@ ESTAGIOS = GroupSpec(
 )
 
 
+# --- notificações (sino + tela dedicada — achadas numa varredura de rede) ---
+
+NOTIFICACOES = GroupSpec(
+    name="notificacoes",
+    help="Notificações do portal (sino da home + tela dedicada).",
+    dest="notificacoes_action",
+    commands=(
+        CommandSpec(
+            name="listar",
+            help="Notificações da tela dedicada (vazia é resultado normal).",
+            handler=notificacoes_cmds.cmd_listar,
+            policy=policies.NOTIFICACOES,
+        ),
+        CommandSpec(
+            name="sino",
+            help="Abre o popup do sino da home (transporte OsAjax).",
+            handler=notificacoes_cmds.cmd_sino,
+            policy=policies.NOTIFICACOES,
+        ),
+    ),
+)
+
+
+# --- materiais (contadores por turma, host serapi.azurewebsites.net) ---
+
+MATERIAIS = CommandSpec(
+    name="materiais",
+    help="Contadores de recado/material/Sway/Forms por turma (serapi.azurewebsites.net).",
+    handler=serapi_cmds.cmd_materiais,
+    policy=policies.SERAPI,
+)
+
+
 # --- raw ---
 
 RAW = GroupSpec(
@@ -380,6 +415,12 @@ AVA = GroupSpec(
         CommandSpec(
             name="login", help="Autentica no AVA e mostra a disciplina atual.",
             handler=ava_cmds.cmd_login,
+            policy=policies.AVA,
+        ),
+        CommandSpec(
+            name="whoami",
+            help="Identidade autenticada no Ser Connect (alias, matrícula, e-mail).",
+            handler=ava_cmds.cmd_whoami,
             policy=policies.AVA,
         ),
         CommandSpec(
@@ -516,4 +557,6 @@ AVA = GroupSpec(
 )
 
 
-ROOT = AUTH_COMMANDS + _screen_nodes() + (NOTAS, DOCUMENTOS, MENU, PAGAMENTOS, ESTAGIOS, RAW, AVA)
+ROOT = AUTH_COMMANDS + _screen_nodes() + (
+    NOTAS, DOCUMENTOS, MENU, PAGAMENTOS, ESTAGIOS, NOTIFICACOES, MATERIAIS, RAW, AVA,
+)

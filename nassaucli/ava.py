@@ -31,6 +31,20 @@ alternativas de API no mesmo host (`/api/resources/student` sem sufixo,
 `/api/version`) → 404 puro (nem chega a devolver o envelope `{status,error}`
 do Ubiqua). Conclusão: a API de conteúdo do Ser Connect está mapeada por
 completo — não vale a pena sondar mais.
+
+Terceira rodada (varredura de rede com um Chrome real, playwright): fora de
+`CONTENT_BASE`, o SPA só chama UMA rota a mais em toda navegação —
+`GET /api/resources/auth/me` (ver `AUTH_BASE`/`AVA.me()`), sempre presente,
+inclusive em páginas fora do AVA de conteúdo. Também mapeada nessa varredura:
+`/api/resources/{notifications,pages,units,enrollments,courses,disciplines,
+permissions,weblinks,tutorials}` (sem o prefixo `student/content`) EXISTEM,
+mas devolvem `403 CANNOT_ACCESS_CONTENT` — são de outro papel (professor/admin
+do Ubiqua); um `Authorization: Bearer <ubiqua-access-token>` não muda nada.
+`/api/resources/student/content/threads` é alias do endpoint sem prefixo
+`student/content` — mesmo payload, mesma resposta. Fora isso, nenhuma tela de
+`aluno.uninassau.edu.br` faz XHR/fetch próprio: o resto do tráfego capturado
+é só telemetria (Google Analytics, Clicky, mPulse, Akamai) — não existe API
+JSON escondida em nenhuma outra tela do portal, exceto `serapi.py`.
 """
 
 import time
@@ -44,6 +58,7 @@ from nassaucli.infra.storage import session_store
 AVA_HOST = "serconnect.sereducacional.com"
 AVA_SSO_PATH = "/Aluno/AVASerConnectSSO.aspx"
 CONTENT_BASE = f"https://{AVA_HOST}/api/resources/student/content"
+AUTH_BASE = f"https://{AVA_HOST}/api/resources/auth"
 SCORM_PLAY_PATH = "/api/resources/scorms/play/{uuid}"
 
 # `/calendar/<tipo>` — ver docstring do módulo.
@@ -157,8 +172,11 @@ class AVA:
 
     # --- API de conteúdo ---
 
-    def api_get(self, path, retries=4):
-        """GET em CONTENT_BASE+path; devolve o JSON completo ({status,result}).
+    def api_get(self, path, retries=4, base=CONTENT_BASE):
+        """GET em `base`+path; devolve o JSON completo ({status,result}).
+
+        `base` default é `CONTENT_BASE` (compatível com todos os chamadores
+        atuais); `AVA.me()` passa `AUTH_BASE`.
 
         Refaz o prime automaticamente diante da corrida intermitente do SSO
         (respostas de erro/HTML de login).
@@ -171,7 +189,7 @@ class AVA:
         last = None
         for attempt in range(retries):
             self.prime(force=(attempt > 0))
-            r = s.get(CONTENT_BASE + path, headers=headers, timeout=60,
+            r = s.get(base + path, headers=headers, timeout=60,
                       allow_redirects=True)
             body = r.text.strip()
             if body.startswith("{"):
@@ -187,8 +205,8 @@ class AVA:
             time.sleep(0.6)
         raise AVAError(f"API do AVA não respondeu OK para {path}: {last}")
 
-    def _result(self, path):
-        return self.api_get(path).get("result")
+    def _result(self, path, base=CONTENT_BASE):
+        return self.api_get(path, base=base).get("result")
 
     def discipline(self, light=False):
         return self._result("/discipline" + ("?light=true" if light else ""))
@@ -248,6 +266,13 @@ class AVA:
         """Plano de estudos LTI Sofia: `{uuid, name, url}` (a `url` é o
         launch LTI já autenticado, casa com `discipline()["uses_sofia_lti"]`)."""
         return self._result("/discipline/sofia")
+
+    def me(self):
+        """A identidade autenticada no Ser Connect (`/api/resources/auth/me`,
+        achada numa varredura de rede — ver docstring do módulo):
+        `{uuid, alias, avatar_id, key, super_user, permissions,
+        student_email, impersonated, impersonated_by}`. `key` é a matrícula."""
+        return self._result("/me", base=AUTH_BASE)
 
     # --- fórum ---
 

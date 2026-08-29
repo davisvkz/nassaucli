@@ -137,16 +137,42 @@ nassau estagios guia --saida ./estagios   # tenta baixar "Baixe o guia de estág
 
 `estagios guia` é um caso testado e documentado de FALHA HONESTA: o postback
 do link é um `__doPostBack` de verdade, mas devolve a mesma página sem
-arquivo — o comando relata o erro em vez de fingir sucesso (mesmo padrão do
-sino de notificações, abaixo). "Modelos de documentos" fica de fora de
+arquivo — confirmado até no navegador de verdade (o clique real dispara
+`POST /Estagios/Estagios.aspx` e nenhum download chega). O comando relata o
+erro em vez de fingir sucesso. "Modelos de documentos" fica de fora de
 propósito: o GET devolveu mais de 36 MB e estourou timeout na sondagem.
+
+### `nassau notificacoes` — sino da home + tela dedicada
+
+```bash
+nassau notificacoes listar --table   # tela dedicada (vazia é normal, não é erro)
+nassau notificacoes sino             # abre o popup do sino da home
+```
+
+O sino (`nassau notificacoes sino`) precisa de um transporte diferente do
+resto do projeto: replica o envelope AJAX do `OsAjax` do navegador
+(`postback.osajax`), não um `submit` de formulário comum — foi assim que uma
+varredura de rede com um Chrome real corrigiu um negativo antigo (ver seção
+abaixo). Dentro do popup há o link "Todas as notificações", que leva à tela
+dedicada (`notificacoes listar`), uma tela GET comum.
+
+### `nassau materiais` — contadores por turma
+
+```bash
+nassau materiais --table   # recados/materiais/Sway/Forms de cada turma matriculada
+```
+
+Chama `serapi.azurewebsites.net`, um host à parte descoberto na mesma
+varredura — a CLI raspa a URL, o token e o corpo do POST direto do `<script>`
+que `MeuCursoHome.aspx` já embute (o token muda a cada render; nada é montado
+à mão). Zero em todos os campos é resultado normal.
 
 ### `nassau menu` — itens só acessíveis por postback
 
 Meus documentos, Certificados e diplomas, Comprovante de Renovação, Portal de
-estágios/Formando, Acompanhar Chamados, Notificações — e as ações que MUDAM
-algo de verdade no portal (Mudança de Curso/Turma/Turno, Transferências, Abrir
-Chamado), que só disparam com `--confirmar`:
+estágios/Formando, Acompanhar Chamados — e as ações que MUDAM algo de verdade
+no portal (Mudança de Curso/Turma/Turno, Transferências, Abrir Chamado), que
+só disparam com `--confirmar`:
 
 ```bash
 nassau menu listar --table
@@ -154,9 +180,12 @@ nassau menu abrir "Meus documentos" --saida ./menu
 nassau menu abrir "Abrir Chamado" --confirmar   # sem --confirmar: erro, nada é disparado
 ```
 
-Alguns itens (ex.: o sino de notificações) são widgets AJAX puros do
-OutSystems e não navegam com um submit comum — a CLI relata a falha em vez
-de fingir sucesso; use `nassau raw post` para esses.
+Notificações NÃO está mais aqui: é um widget AJAX puro do OutSystems que não
+navega com um `submit` de formulário comum — precisa do transporte OsAjax
+próprio (`nassau notificacoes sino`, ver acima). A busca global
+(ElasticSearch) continua sem candidato: responde ao transporte OsAjax, mas a
+página não tem campo de termo nenhum; use `nassau raw post` se precisar
+sondar algo assim de novo.
 
 ### Raw (sempre disponível)
 
@@ -174,6 +203,7 @@ SSO (sem senha). O grupo `ava` lista o conteúdo e **baixa as aulas/materiais**.
 
 ```bash
 nassau ava login                 # autentica e mostra a disciplina atual
+nassau ava whoami --table        # identidade no Ser Connect (alias, matrícula, e-mail)
 nassau ava unidades --table      # lista as unidades
 nassau ava conteudo              # arquivos/vídeos da disciplina
 nassau ava conteudo --unidade <uuid>   # vídeos + SCORM de uma unidade
@@ -251,19 +281,29 @@ entre páginas da listagem — mantém o ritmo educado pedido nas Notas abaixo.
 
 ## O que foi sondado e NÃO existe
 
-Duas rodadas de varredura ao vivo (sessão real, só leitura) confirmaram que
-os itens abaixo **não têm fonte de dados** no portal — não vale a pena pedir
-de novo sem uma mudança visível no site:
+Três rodadas de varredura ao vivo (a última com um Chrome real via
+playwright, capturando toda a rede) confirmaram que os itens abaixo **não têm
+fonte de dados** no portal — não vale a pena pedir de novo sem uma mudança
+visível no site:
 
 - **Frequência/faltas**: nenhuma tela ou API tem esse dado (nem AVA, nem
   postback do card de disciplina na home).
-- **Sino de notificações** e **busca global (ElasticSearch)**: widgets AJAX
-  puros — não navegam com um `submit` de formulário comum, só com o `OsAjax`
-  client-side do navegador.
+- **Busca global (ElasticSearch)**: responde ao transporte OsAjax, mas a
+  página não tem campo de termo nenhum nem query string que funcione.
 - **Agenda/compromissos**: vem inteira do Outlook (widget "Compromissos"
   aponta pra `outlook.office.com`), não é dado do portal.
 - API de conteúdo do AVA (Ser Connect): já mapeada por completo — ver
-  docstring de `nassaucli/ava.py`.
+  docstring de `nassaucli/ava.py`. Fora de `/api/resources/student/content/*`,
+  o SPA só chama `/api/resources/auth/me` (`nassau ava whoami`); outras rotas
+  sem o prefixo `student/content` existem mas devolvem `403
+  CANNOT_ACCESS_CONTENT` (outro papel).
+- **Nenhuma tela de `aluno.uninassau.edu.br` tem API JSON própria**, exceto
+  `serapi.azurewebsites.net` (`nassau materiais`) — o resto do tráfego que uma
+  página dispara é só telemetria (Analytics, Clicky, mPulse, Akamai).
+
+O **sino de notificações** SAIU desta lista: estava documentado errado (o
+widget testado antes não era o sino de verdade) — ver `nassau notificacoes`
+acima.
 
 ## Notas
 

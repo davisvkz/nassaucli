@@ -11,10 +11,22 @@ Como os ids de widget (`wt59$wtMainContent$wt119`, `wt100$wt21$wtMenu$wt9$...`)
 são gerados pelo container OutSystems e mudam entre deploys, nenhum código
 deste projeto deve hardcodar um desses ids: o alvo é sempre resolvido pelo
 TEXTO do link, lido do HTML da página no momento da chamada (ver `encontrar`).
+
+**Exceção confirmada por varredura de rede** (playwright + chromium real, ver
+`notificacoes.py`): alguns widgets (o sino de notificações, por exemplo) só
+respondem se o request replicar de fato o envelope AJAX do `OsAjax` — um
+`submit()` comum devolve a página idêntica, sem efeito. O que faltava não era
+o `__EVENTTARGET` (esse já estava certo), e sim três coisas capturadas ao vivo
+do navegador: a query string `?_ts=<epoch_ms>`, o campo `__AJAX` (largura,
+altura, id do alvo com `$`→`_`, e zeros) e o header `X-Requested-With:
+XMLHttpRequest`. Isso é o que `osajax()`/`parse_delta()` abaixo fazem — sem
+hardcodar nenhum id, só o mecanismo de transporte que faltava.
 """
 
 import html as _html
+import json
 import re
+import time
 
 from nassaucli import textmatch
 from nassaucli.extract import clean_text
@@ -141,6 +153,69 @@ def submit(portal, path, state, alvo, *, host=None, estado="completo",
         data["__EVENTARGUMENT"] = arg
     headers = {"Referer": f"https://{host}{path}"} if host else {}
     return portal.post(path, host=host, data=data, headers=headers, timeout=timeout)
+
+
+def osajax(portal, path, state, alvo, *, host=None, viewport=(1440, 900), timeout=90):
+    """Dispara `alvo` replicando o envelope AJAX do `OsAjax` do navegador.
+
+    Use quando `submit()` devolver a página idêntica (heurística `resolveu`
+    falsa) para um alvo `mecanismo == "osajax"`: alguns widgets (confirmado
+    ao vivo para o sino de notificações) só respondem a este transporte.
+    Os três ingredientes que faltam em `submit()` — todos capturados de uma
+    sessão de navegador real, nenhum hardcoded — são:
+    - a query string `?_ts=<epoch_ms>` no path;
+    - o campo de form `__AJAX = "<largura>,<altura>,<id_do_alvo>,0,0,0,0,0,0,"`
+      (id = `alvo["target"]` com `$` trocado por `_`, do jeito que o widget
+      real aparece no DOM);
+    - o header `X-Requested-With: XMLHttpRequest` (+ `Accept` de XHR).
+    A resposta não é a página — é uma sequência de chunks `OsJSONUpdate({...})`
+    que `parse_delta()` decodifica.
+    """
+    arg = alvo.get("arg") or ""
+    data = dict(state)
+    data["__EVENTTARGET"] = alvo["target"]
+    data["__EVENTARGUMENT"] = arg
+    largura, altura = viewport
+    alvo_id = alvo["target"].replace("$", "_")
+    data["__AJAX"] = f"{largura},{altura},{alvo_id},0,0,0,0,0,0,"
+    ts_path = f"{path}?_ts={int(time.time() * 1000)}"
+    headers = {
+        "X-Requested-With": "XMLHttpRequest",
+        "Accept": "text/plain, */*; q=0.01",
+    }
+    if host:
+        headers["Referer"] = f"https://{host}{path}"
+    return portal.post(ts_path, host=host, data=data, headers=headers, timeout=timeout)
+
+
+def parse_delta(texto):
+    """Decodifica a resposta de `osajax()`: uma sequência de chunks
+    `OsJSONUpdate({...})`, devolvendo `{widget_id: html_interno}` a partir de
+    todo `outers` encontrado em qualquer chunk.
+
+    Levanta `PostbackError` se nenhum chunk `OsJSONUpdate` aparecer — sinal de
+    que o alvo não é mesmo um widget OsAjax (falha alta, não finge sucesso).
+    """
+    decoder = json.JSONDecoder()
+    outers = {}
+    achou_chunk = False
+    for m in re.finditer(r"OsJSONUpdate\(", texto):
+        inicio = m.end()
+        try:
+            payload, _fim = decoder.raw_decode(texto, inicio)
+        except ValueError:
+            continue
+        achou_chunk = True
+        for widget_id, corpo in (payload.get("outers") or {}).items():
+            inner = corpo.get("inner") if isinstance(corpo, dict) else None
+            if inner is not None:
+                outers[widget_id] = inner
+    if not achou_chunk:
+        raise PostbackError(
+            "Resposta não trouxe nenhum chunk OsJSONUpdate — o alvo pode não "
+            "ser um widget OsAjax de verdade."
+        )
+    return outers
 
 
 def resolveu(resp, path):

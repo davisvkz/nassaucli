@@ -263,3 +263,19 @@ def test_calendar_events_rejects_unknown_type():
     a = ava.AVA(_FakePortal(FakeSession()))
     with pytest.raises(ava.AVAError):
         a.calendar_events("boletim", "2026-01-01", "2026-01-31")
+
+
+# --- auth/me (achado numa varredura de rede, fora de CONTENT_BASE) ---
+
+def test_me_hits_auth_base_not_content_base():
+    """`me()` usa AUTH_BASE (`/api/resources/auth`), não CONTENT_BASE — a
+    única rota do SPA fora de `student/content` (ver docstring do módulo)."""
+    session = FakeSession(
+        routes={
+            _SSO_URL: _Resp("ok"),
+            ava.AUTH_BASE + "/me":
+                _Resp('{"status":"OK","result":{"alias":"FULANO DE TAL","key":"01234567"}}'),
+        }
+    )
+    a = ava.AVA(_FakePortal(session))
+    assert a.me() == {"alias": "FULANO DE TAL", "key": "01234567"}

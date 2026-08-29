@@ -47,6 +47,13 @@ def cmd_login(ctx):
     return _run(ctx, go)
 
 
+def cmd_whoami(ctx):
+    """Identidade autenticada no Ser Connect (`AVA.me()`), achada numa
+    varredura de rede — não deve ser confundida com `nassau whoami` (que
+    valida a sessão do portal `aluno.uninassau.edu.br`, um sistema diferente)."""
+    return _run(ctx, lambda a: a.me())
+
+
 def cmd_disciplina(ctx):
     return _run(ctx, lambda a: a.discipline(light=ctx.args.light))
 
