@@ -29,7 +29,6 @@ _ONCLICK = re.compile(r'onclick="([^"]*)"', re.I)
 _STYLE = re.compile(r'style="([^"]*)"', re.I)
 _DOPOSTBACK = re.compile(r"__doPostBack\(\s*'([^']*)'\s*,\s*'([^']*)'\s*\)")
 _OSAJAX = re.compile(r"OsAjax\([^,]+,\s*'([^']*)',\s*'([^']*)'")
-_TITLE = re.compile(r"<title>\s*(.*?)\s*</title>", re.S)
 
 
 class PostbackError(RuntimeError):

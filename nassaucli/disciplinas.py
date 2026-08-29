@@ -37,7 +37,8 @@ MAX_PAGINAS = 8
 _ANCHOR_BTN = re.compile(
     r'<a\b[^>]*class="' + re.escape(BTN_CLASS) + r'"[^>]*onclick="([^"]+)"[^>]*>', re.I
 )
-_OSAJAX = re.compile(r"OsAjax\([^,]+,\s*'([^']*)',\s*'([^']*)'")
+# Mesmo regex de postback.py — reusado de lá em vez de duplicado.
+_OSAJAX = postback_mod._OSAJAX
 _CTL = re.compile(re.escape(LIST_MARKER) + r"_(ctl\d+)_")
 _DATA_INICIO = re.compile(r"DATA DE IN[ÍI]CIO\s*(\d{2}/\d{2}/\d{4})", re.I)
 _PROFESSOR = re.compile(r"Professor\s*\(a\)\s*:\s*([^\n]+?)\s*(?:Sala de Aula|$)", re.I)
