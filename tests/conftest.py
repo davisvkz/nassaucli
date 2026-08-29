@@ -215,17 +215,19 @@ class _FakeClientHolder:
 
 @pytest.fixture
 def logged_in(monkeypatch):
-    """Sessão funcional com a rede falsificada em `nassaucli.auth.Client`.
+    """Sessão funcional com a rede falsificada em
+    `nassaucli.infra.http.portal.Client` (é lá que `Portal.__init__`
+    resolve o nome `Client` — patchear o shim `nassaucli.auth.Client` não
+    tem efeito nenhum, já que o código real vive em `infra.http.portal`).
 
-    Patchear `auth.Client` (não `auth.get_client`): os módulos de comando
-    fazem `from nassaucli.auth import get_client`, o que liga o nome no
-    namespace deles — patchear `auth.get_client` não pegaria. Patcheando
+    Não patchear `auth.get_client`: os módulos de comando usam
+    `ctx.c.portal()` (Container), não `get_client` diretamente. Patcheando
     `Client`, o `Portal` real roda (`.account`, `_persist`, etc.) e só o
     curl_cffi é deslocado.
     """
     monkeypatch.setenv("NASSAUCLI_COOKIE", "ASPXAUTH=fake")
     holder = _FakeClientHolder()
-    monkeypatch.setattr("nassaucli.auth.Client", holder.factory)
+    monkeypatch.setattr("nassaucli.infra.http.portal.Client", holder.factory)
     return holder
 
 
@@ -242,7 +244,9 @@ def portal_servindo(monkeypatch):
         monkeypatch.setenv("NASSAUCLI_COOKIE", "ASPXAUTH=fake")
         resp = FakeResponse(text=html)
         client = FakeClient(transcript=list(transcript) if transcript else [resp] * 50)
-        monkeypatch.setattr("nassaucli.auth.Client", lambda cookies=None, host="x": client)
+        monkeypatch.setattr(
+            "nassaucli.infra.http.portal.Client", lambda cookies=None, host="x": client
+        )
         portal = Portal()
         return portal
 

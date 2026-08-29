@@ -1,45 +1,18 @@
-"""Ponte entre a sessão salva e o cliente HTTP, com persistência de cookies."""
+"""Shim: `nassaucli.auth` mudou para `nassaucli.infra.http.portal`.
 
-from typing import Optional
+Mantido por compatibilidade — `cli/container.py`, `cli/errors.py` e os
+testes importam `from nassaucli.auth import ...`; será removido no último
+passo da migração.
 
-from nassaucli import session
-from nassaucli.constants import DEFAULT_HOST
-from nassaucli.transport import Client
+IMPORTANTE p/ quem for patchear `Client` em teste: o `Portal.__init__` de
+hoje resolve o nome `Client` no namespace de `nassaucli.infra.http.portal`
+(é lá que o `from nassaucli.infra.http.client import Client` acontece) —
+`monkeypatch.setattr("nassaucli.auth.Client", ...)` NÃO tem efeito nenhum
+mais; o alvo certo é `"nassaucli.infra.http.portal.Client"`.
+"""
 
-
-class NoSessionError(RuntimeError):
-    pass
-
-
-class Portal:
-    """Sessão do portal para uma conta: constrói o Client e persiste os cookies
-    renovados (via SSO) de volta ao disco após cada request bem-sucedido."""
-
-    def __init__(self, account: Optional[str] = None, host: str = DEFAULT_HOST):
-        self.account = account or session.active_account()
-        sess = session.load_session(self.account)
-        if not sess or not sess.get("cookies"):
-            raise NoSessionError(
-                "Nenhuma sessão ativa. Rode `nassau login-cookie` "
-                "(faça login em https://aluno.uninassau.edu.br/ no navegador antes)."
-            )
-        self.client = Client(cookies=sess["cookies"], host=host)
-
-    def _persist(self):
-        if self.account and self.account != "env":
-            session.update_cookies(self.account, self.client.get_cookies())
-
-    def get(self, path, host=None, params=None, headers=None, timeout=45):
-        resp = self.client.get(path, host=host, params=params, headers=headers, timeout=timeout)
-        self._persist()
-        return resp
-
-    def post(self, path, host=None, json_body=None, data=None, headers=None, timeout=45):
-        resp = self.client.post(path, host=host, json_body=json_body, data=data,
-                                headers=headers, timeout=timeout)
-        self._persist()
-        return resp
-
-
-def get_client(account: Optional[str] = None, host: str = DEFAULT_HOST) -> Portal:
-    return Portal(account=account, host=host)
+from nassaucli.infra.http.portal import (  # noqa: F401
+    NoSessionError,
+    Portal,
+    get_client,
+)
