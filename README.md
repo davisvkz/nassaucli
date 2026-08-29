@@ -208,6 +208,7 @@ nassau ava unidades --table      # lista as unidades
 nassau ava conteudo              # arquivos/vídeos da disciplina
 nassau ava conteudo --unidade <uuid>   # vídeos + SCORM de uma unidade
 nassau ava progresso | professores | tutoriais | weblinks
+nassau ava desempenho --table    # notas por atividade (AV1/AV2/AOL...) e pendências, via AVA
 nassau ava calendario --de 2026-08-01 --ate 2026-09-30    # padrão: mês corrente
 nassau ava avaliacoes --de 2026-08-01 --ate 2026-09-30    # provas/AOL (calendar/assessments)
 nassau ava sofia                 # link do plano de estudos Sofia (LTI)
@@ -305,13 +306,15 @@ visível no site:
   `DispensaDeDisciplinasAluno`, `edicaomatricula`, `ConsultaValordeDisciplina`,
   segunda chamada, e as 5 telas do portal legado) e confirmou o mesmo: nada de
   novo, nem nas abas internas de `LinkTelaPagamentos`/`SobreOCurso`.
-- **Rotas `/profile`, `/notifications`, `/settings` do SPA do AVA**: não
-  existem no front (404 client-side, React Router) — a navegação real
-  confirmou que só disparam os mesmos GETs de sempre.
+- **Rotas `/profile`, `/notifications`, `/settings`, `/home/your-studies` do
+  SPA do AVA**: não existem no front (404 client-side, React Router).
 
 O **sino de notificações** SAIU desta lista: estava documentado errado (o
 widget testado antes não era o sino de verdade) — ver `nassau notificacoes`
-acima.
+acima. `/my-performance` (notas por atividade + pendências) também saiu:
+a 4ª rodada baixou os chunks JS reais do Next.js (não só o SDK de feature
+flags, capturado sem querer nas rodadas anteriores) e achou a chamada — ver
+`nassau ava desempenho`.
 
 ## Notas
 

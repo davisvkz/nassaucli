@@ -86,6 +86,10 @@ def cmd_professores(ctx):
     return _run(ctx, lambda a: a.teachers())
 
 
+def cmd_desempenho(ctx):
+    return _run(ctx, lambda a: a.my_performance())
+
+
 def _mes_corrente():
     """(início, fim) do mês corrente, como fallback quando --de/--ate faltam."""
     hoje = date.today()

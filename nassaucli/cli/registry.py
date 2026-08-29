@@ -451,6 +451,11 @@ AVA = GroupSpec(
             policy=policies.AVA,
         ),
         CommandSpec(
+            name="desempenho",
+            help="Notas por atividade avaliativa (AV1/AV2/AOL...) e pendências, via AVA.",
+            handler=ava_cmds.cmd_desempenho, policy=policies.AVA,
+        ),
+        CommandSpec(
             name="calendario",
             help="Marcadores do calendário por dia (--de/--ate; padrão: mês corrente).",
             handler=ava_cmds.cmd_calendario, policy=policies.AVA,

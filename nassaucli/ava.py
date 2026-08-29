@@ -52,8 +52,19 @@ Router devolve 404 client-side; nenhum XHR novo é disparado) — só ficam
 os mesmos GETs de sempre (`auth/me`, `discipline`, `discipline/progress`,
 `discipline/teachers`, `calendar/summary`) refeitos a cada troca de rota.
 `progress()`, `teachers()`, `tutorials()` e `weblinks()`, já expostos abaixo,
-cobrem o que essas telas mostrariam. A API de conteúdo do Ser Connect está
-mapeada por completo desde a 2ª rodada.
+cobrem o que essas telas mostrariam.
+
+Um achado real desta rodada: baixando os chunks JS de verdade do Next.js
+(não só os 2 chunks do SDK do GrowthBook capturados antes) e navegando pras
+rotas `/performances/my-perfomance`, `/libraries` e `/home/my-calendar`,
+apareceu `GET /my-performance` (ver `AVA.my_performance()`) — não estava em
+nenhuma sondagem anterior porque só é chamado nessa tela específica.
+`/libraries` só reusa `/discipline?is_ebook=true` (mesmo shape de
+`discipline()`, acessível via `raw()` se algum dia for útil filtrar por
+isso) e `/home/my-calendar` só repete os 4 `/calendar/<tipo>` que
+`calendar_events()` já cobre. `/home/your-studies` não existe (404
+client-side, igual `/profile`). Com isso a API de conteúdo do Ser Connect
+segue mapeada por completo.
 """
 
 import time
@@ -282,6 +293,15 @@ class AVA:
         `{uuid, alias, avatar_id, key, super_user, permissions,
         student_email, impersonated, impersonated_by}`. `key` é a matrícula."""
         return self._result("/me", base=AUTH_BASE)
+
+    def my_performance(self):
+        """`/my-performance` (achado na 4ª rodada, ver docstring do módulo):
+        detalhamento por atividade avaliativa (AV1/AV2/AOL...) da disciplina
+        atual — nota própria, fórmula de composição da média e pendências
+        ainda não entregues (`pendencies.items[*].total_remaining`). Distinto
+        de `nassau notas` (que lê o portal, não o AVA): aqui o "nota" pode vir
+        `None` quando a atividade ainda não foi corrigida."""
+        return self._result("/my-performance")
 
     # --- fórum ---
 

@@ -3593,6 +3593,44 @@
                 }
               },
               {
+                "name": "desempenho",
+                "parser": {
+                  "actions": [
+                    {
+                      "kind": "_StoreAction",
+                      "option_strings": [
+                        "--account"
+                      ],
+                      "dest": "account",
+                      "nargs": null,
+                      "const": null,
+                      "default": null,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Conta a usar (padrão: ativa)."
+                    },
+                    {
+                      "kind": "_StoreTrueAction",
+                      "option_strings": [
+                        "--table"
+                      ],
+                      "dest": "table",
+                      "nargs": 0,
+                      "const": true,
+                      "default": false,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Saída em tabela em vez de JSON."
+                    }
+                  ],
+                  "subparsers": null
+                }
+              },
+              {
                 "name": "calendario",
                 "parser": {
                   "actions": [

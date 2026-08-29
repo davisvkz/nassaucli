@@ -279,3 +279,17 @@ def test_me_hits_auth_base_not_content_base():
     )
     a = ava.AVA(_FakePortal(session))
     assert a.me() == {"alias": "FULANO DE TAL", "key": "01234567"}
+
+
+def test_my_performance_hits_content_base():
+    """`my_performance()` usa CONTENT_BASE (achado na 4ª rodada, só chamado
+    pela tela /performances/my-perfomance — ver docstring do módulo)."""
+    session = FakeSession(
+        routes={
+            _SSO_URL: _Resp("ok"),
+            ava.CONTENT_BASE + "/my-performance":
+                _Resp('{"status":"OK","result":{"pendencies":{"total_remaining":2}}}'),
+        }
+    )
+    a = ava.AVA(_FakePortal(session))
+    assert a.my_performance() == {"pendencies": {"total_remaining": 2}}
