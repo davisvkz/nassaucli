@@ -22,7 +22,7 @@ from nassaucli.ava import AVAError
 from nassaucli.browser_cookies import CookieExtractionError
 from nassaucli.disciplinas import DisciplinaError
 from nassaucli.documentos import DocumentoError, DocumentoNaoEncontrado
-from nassaucli.errors import CliError
+from nassaucli.errors import CliError, UnidadeNaoEncontrada
 from nassaucli.menu import AcaoNaoConfirmada, MenuError
 from nassaucli.screenparams import ParamError
 from nassaucli.transport import AuthExpiredError, TransportError
@@ -32,10 +32,6 @@ __all__ = [
     "GENERIC", "NO_SESSION", "PORTAL", "SCREEN", "NOTAS", "DOC_LIST", "DOC_GET",
     "MENU_LISTAR", "MENU_ABRIR", "RAW", "AVA", "AVA_DOWNLOAD", "LOGIN", "WHOAMI",
 ]
-
-
-class UnidadeNaoEncontrada(AVAError):
-    """Preserva o exit code 5 de `ava baixar --unidade <inexistente>`."""
 
 
 @dataclass(frozen=True)

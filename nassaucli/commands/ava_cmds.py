@@ -10,9 +10,9 @@ from nassaucli import ava as ava_mod
 from nassaucli import disciplinas as disc_mod
 from nassaucli import media
 from nassaucli import session as session_store
-from nassaucli.auth import NoSessionError, get_client
-from nassaucli.output import emit, error
-from nassaucli.transport import AuthExpiredError, TransportError
+from nassaucli.auth import get_client
+from nassaucli.errors import CliError, UnidadeNaoEncontrada
+from nassaucli.output import emit
 
 
 def _ava(args):
@@ -22,16 +22,7 @@ def _ava(args):
 
 
 def _run(args, fn):
-    try:
-        ava = _ava(args)
-    except NoSessionError as exc:
-        return error(str(exc), 3)
-    try:
-        return fn(ava)
-    except AuthExpiredError as exc:
-        return error(str(exc), 3)
-    except (ava_mod.AVAError, disc_mod.DisciplinaError, TransportError) as exc:
-        return error(str(exc), 4)
+    return fn(_ava(args))
 
 
 # --- comandos simples ---
@@ -40,25 +31,26 @@ def cmd_login(args):
     def go(ava):
         ava.prime()
         if not ava.has_ava_cookie():
-            return error("Não foi possível autenticar no AVA (cookie ubiqua ausente). "
-                         "Faça login no navegador e rode `nassau login-cookie`.", 3)
+            raise CliError(
+                "Não foi possível autenticar no AVA (cookie ubiqua ausente). "
+                "Faça login no navegador e rode `nassau login-cookie`.",
+                3,
+            )
         disc = ava.discipline(light=True)
-        emit({"ok": True, "ava": "serconnect", "disciplina_atual": {
+        return {"ok": True, "ava": "serconnect", "disciplina_atual": {
             "uuid": disc.get("uuid"), "name": disc.get("name"), "code": disc.get("code"),
-        }}, table=args.table)
-        return 0
+        }}
     return _run(args, go)
 
 
 def cmd_disciplina(args):
-    return _run(args, lambda a: (emit(a.discipline(light=args.light), table=args.table), 0)[1])
+    return _run(args, lambda a: a.discipline(light=args.light))
 
 
 def cmd_unidades(args):
     def go(ava):
         disc = ava.discipline()
-        emit(ava_mod.iter_units(disc), table=args.table)
-        return 0
+        return ava_mod.iter_units(disc)
     return _run(args, go)
 
 
@@ -66,42 +58,35 @@ def cmd_conteudo(args):
     def go(ava):
         if args.unidade:
             unit = ava.unit(args.unidade)
-            leaves = []
-            for v in unit.get("videos", []):
-                leaves.append({"type": "VIDEO", "uuid": v.get("uuid"),
-                               "name": v.get("name"), "url": v.get("url"),
-                               "unit_uuid": args.unidade, "unit_name": unit.get("name")})
-            emit({"unidade": unit.get("name"), "videos": unit.get("videos", []),
-                  "scorm": unit.get("scorm")}, table=args.table)
-            return 0
+            return {"unidade": unit.get("name"), "videos": unit.get("videos", []),
+                    "scorm": unit.get("scorm")}
         disc = ava.discipline()
-        emit(ava_mod.iter_leaves(disc), table=args.table)
-        return 0
+        return ava_mod.iter_leaves(disc)
     return _run(args, go)
 
 
 def cmd_progresso(args):
-    return _run(args, lambda a: (emit(a.progress(), table=args.table), 0)[1])
+    return _run(args, lambda a: a.progress())
 
 
 def cmd_professores(args):
-    return _run(args, lambda a: (emit(a.teachers(), table=args.table), 0)[1])
+    return _run(args, lambda a: a.teachers())
 
 
 def cmd_calendario(args):
-    return _run(args, lambda a: (emit(a.calendar(args.data or ""), table=args.table), 0)[1])
+    return _run(args, lambda a: a.calendar(args.data or ""))
 
 
 def cmd_tutoriais(args):
-    return _run(args, lambda a: (emit(a.tutorials(), table=args.table), 0)[1])
+    return _run(args, lambda a: a.tutorials())
 
 
 def cmd_weblinks(args):
-    return _run(args, lambda a: (emit(a.weblinks(), table=args.table), 0)[1])
+    return _run(args, lambda a: a.weblinks())
 
 
 def cmd_raw(args):
-    return _run(args, lambda a: (emit(a.raw(args.path), table=args.table), 0)[1])
+    return _run(args, lambda a: a.raw(args.path))
 
 
 def cmd_disciplinas(args):
@@ -109,7 +94,7 @@ def cmd_disciplinas(args):
     def go(ava):
         linhas = disc_mod.listar(ava.portal, max_paginas=args.paginas, pausa=args.pausa)
         if not linhas:
-            return error("Nenhuma disciplina encontrada em MeuCursoHome.aspx.", 4)
+            raise CliError("Nenhuma disciplina encontrada em MeuCursoHome.aspx.", 4)
         atual = {}
         try:
             atual = ava.discipline(light=True) or {}
@@ -118,8 +103,7 @@ def cmd_disciplinas(args):
         for l in linhas:
             l["atual"] = disc_mod.combina(l["nome"], atual.get("name") or "")
             l["iniciada"] = None  # só sabemos de fato ao tentar trocar
-        emit(linhas, table=args.table)
-        return 0
+        return linhas
     return _run(args, go)
 
 
@@ -127,19 +111,13 @@ def cmd_trocar(args):
     """Troca a disciplina atual do AVA pelo nome informado."""
     def go(ava):
         r = ava.trocar_disciplina(args.nome, pausa=args.pausa)
-        emit({"ok": True,
-              "de": {"uuid": r["anterior"].get("uuid"), "name": r["anterior"].get("name")},
-              "para": {"uuid": r["atual"].get("uuid"), "name": r["atual"].get("name")}},
-             table=args.table)
-        return 0
+        return {"ok": True,
+                "de": {"uuid": r["anterior"].get("uuid"), "name": r["anterior"].get("name")},
+                "para": {"uuid": r["atual"].get("uuid"), "name": r["atual"].get("name")}}
     return _run(args, go)
 
 
 # --- download ---
-
-class _UnidadeNaoEncontrada(ava_mod.AVAError):
-    """Erro específico p/ preservar o exit code 5 do comportamento atual."""
-
 
 def _baixar_disciplina(ava, disc, *, unidade=None, tipo="todos", saida="./aulas",
                        quality="max"):
@@ -151,7 +129,7 @@ def _baixar_disciplina(ava, disc, *, unidade=None, tipo="todos", saida="./aulas"
     if unidade:
         units = [u for u in all_units if u["uuid"] == unidade]
         if not units:
-            raise _UnidadeNaoEncontrada(f"Unidade não encontrada: {unidade}")
+            raise UnidadeNaoEncontrada(f"Unidade não encontrada: {unidade}")
     else:
         units = all_units
 
@@ -170,7 +148,7 @@ def _baixar_disciplina(ava, disc, *, unidade=None, tipo="todos", saida="./aulas"
         if want_video:
             for v in unit.get("videos", []):
                 marca = _guard_disciplina(ava, esperado_uuid, marca)
-                results.append(_dl_video(ava, v, unit_dir, quality))
+                results.append(_dl_video(v, unit_dir, quality))
 
         if want_file:
             for leaf in leaves:
@@ -235,20 +213,15 @@ def _totais(itens):
 def cmd_baixar(args):
     if getattr(args, "todas_disciplinas", False):
         if args.unidade:
-            return error("--unidade não faz sentido com --todas-disciplinas.", 2)
+            raise CliError("--unidade não faz sentido com --todas-disciplinas.", 2)
         return _baixar_todas(args)
 
     def go(ava):
         if not args.unidade and not args.tudo:
-            return error("Informe --unidade <uuid>, --tudo ou --todas-disciplinas.", 2)
+            raise CliError("Informe --unidade <uuid>, --tudo ou --todas-disciplinas.", 2)
         disc = ava.discipline()
-        try:
-            res = _baixar_disciplina(ava, disc, unidade=args.unidade, tipo=args.tipo,
-                                     saida=args.saida, quality=args.quality)
-        except _UnidadeNaoEncontrada as exc:
-            return error(str(exc), 5)
-        emit(res, table=args.table)
-        return 0
+        return _baixar_disciplina(ava, disc, unidade=args.unidade, tipo=args.tipo,
+                                  saida=args.saida, quality=args.quality)
     return _run(args, go)
 
 
@@ -256,14 +229,14 @@ def _baixar_todas(args):
     def go(ava):
         linhas = disc_mod.listar(ava.portal, max_paginas=args.paginas, pausa=args.pausa)
         if not linhas:
-            return error("Nenhuma disciplina encontrada em MeuCursoHome.aspx.", 4)
+            raise CliError("Nenhuma disciplina encontrada em MeuCursoHome.aspx.", 4)
 
         nomes = [l["nome"] for l in linhas]
         if args.disciplina:
             nomes = [n for n in nomes
                      if any(disc_mod.combina(n, p) for p in args.disciplina)]
             if not nomes:
-                return error("Nenhuma disciplina casou com --disciplina.", 2)
+                raise CliError("Nenhuma disciplina casou com --disciplina.", 2)
 
         resumo, falhas, uuids_vistos = [], 0, {}
         for i, nome in enumerate(nomes, 1):
@@ -300,7 +273,7 @@ def _baixar_todas(args):
     return _run(args, go)
 
 
-def _dl_video(ava, video, unit_dir, quality):
+def _dl_video(video, unit_dir, quality):
     name = media.safe_name(video.get("name"), "videoaula")
     embed = video.get("url")
     if not embed:
@@ -351,7 +324,7 @@ def _dl_page(ava, uuid, name_hint, dest_dir, quality):
     host = urlparse(href).netloc.lower()
     if any(h in host for h in _VIDEO_HOSTS):
         video = {"name": page.get("name") or name_hint, "url": href}
-        return _dl_video(ava, video, dest_dir, quality)
+        return _dl_video(video, dest_dir, quality)
     return {"tipo": "webaula", "name": name,
             "status": f"link externo, baixe manualmente: {href}"}
 
