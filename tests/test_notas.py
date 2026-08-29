@@ -1,4 +1,7 @@
 from nassaucli import notas
+from tests.conftest import FakeClient, FakeResponse
+
+MEU_CURSO_URL = "https://aluno.uninassau.edu.br/Aluno/MeuCursoHome.aspx"
 
 
 def test_nota_ausente_vira_none():
@@ -24,19 +27,32 @@ def test_sem_media_turma_vira_none():
     assert info["media_turma"] is None
 
 
-def test_coletar_no_fixture_real(meucursohome_html, monkeypatch):
-    import nassaucli.disciplinas as disc_mod
+def test_coletar_rebobina_para_pagina_1_e_coleta(meucursohome_html, como_pagina):
+    """A captura real de `meucursohome.html` é a PÁGINA 2 de 2 (confirmado:
+    `_current_page` == 2, um único link `ListNavigation_PageNumber` -> página
+    1). `disciplinas.listar` precisa rebobinar via postback antes de coletar.
 
-    class _Resp:
-        text = meucursohome_html
-        url = "https://aluno.uninassau.edu.br/Aluno/MeuCursoHome.aspx"
+    Isto substitui o teste antigo que monkeypatchava os privados
+    `disc_mod._page_links`/`_current_page` — aqui afirmamos a CONSEQUÊNCIA
+    OBSERVÁVEL (um GET seguido de um POST mirando o widget da página 1),
+    sem acoplar o teste à implementação do loop de paginação."""
+    pagina1_html = como_pagina(meucursohome_html, atual=1)
+    client = FakeClient(
+        transcript=[
+            FakeResponse(text=meucursohome_html, url=MEU_CURSO_URL),
+            FakeResponse(text=pagina1_html, url=MEU_CURSO_URL),
+        ]
+    )
 
-    class _FakePortal:
-        def get(self, path, host=None, timeout=45):
-            return _Resp()
+    itens = notas.coletar(client, max_paginas=2, pausa=0)
 
-    monkeypatch.setattr(disc_mod, "_page_links", lambda html: [])
-    monkeypatch.setattr(disc_mod, "_current_page", lambda html: 1)
-    itens = notas.coletar(_FakePortal(), max_paginas=1)
     assert itens
     assert all("disciplina" in i and "avaliacoes" in i for i in itens)
+    assert [nomes["disciplina"] for nomes in itens] == [
+        "Inteligência Artificial Aplicada (Tecnologias)",
+        "Programação Orientada a Objetos",
+        "Sistemas Operacionais",
+    ]
+
+    assert [c[0] for c in client.calls] == ["GET", "POST"]
+    assert client.calls[1][2]["data"]["__EVENTTARGET"].endswith("wtLink8")
