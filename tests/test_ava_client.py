@@ -1,6 +1,7 @@
 """`ava.AVA`: `api_get` (retry com re-prime), `has_ava_cookie`,
-`trocar_disciplina` — usando um `Portal`-símile mínimo com `client._session`
-falsificado (o mesmo escape hatch que o código de produção usa)."""
+`trocar_disciplina` — usando um `Portal`-símile mínimo com `client.raw_session`
+falsificado (o mesmo acessor público que o código de produção usa desde o
+passo 12 da migração)."""
 
 import pytest
 
@@ -10,12 +11,12 @@ from tests.conftest import FakeSession
 
 
 class _FakeAvaClient:
-    """Só o suficiente de `transport.Client` para os testes de AVA: `_host`
-    e `_session` públicos (o próprio código de produção já alcança eles)."""
+    """Só o suficiente de `infra.http.client.Client` para os testes de AVA:
+    `host`/`raw_session` — os acessores públicos que `ava.py` usa."""
 
     def __init__(self, session, host=ava.AVA_HOST):
-        self._host = host
-        self._session = session
+        self.host = host
+        self.raw_session = session
 
     def get_cookies(self):
         return []

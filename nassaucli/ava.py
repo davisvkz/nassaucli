@@ -47,7 +47,7 @@ class AVA:
         """
         if self._primed and not force:
             return
-        s = self.portal.client._session
+        s = self.portal.client.raw_session
         try:
             sso.establish(s)
         except sso.CredentialFormError as exc:
@@ -55,7 +55,7 @@ class AVA:
         except sso.SSOError as exc:
             raise AuthExpiredError(f"Falha no SSO do AVA: {exc}") from exc
         # Completa o SSO para o Ser Connect (seta os cookies ubiqua-*).
-        s.get(f"https://{self.portal.client._host}{AVA_SSO_PATH}", timeout=60,
+        s.get(f"https://{self.portal.client.host}{AVA_SSO_PATH}", timeout=60,
               allow_redirects=True)
         self._primed = True
         self.primes += 1
@@ -108,7 +108,7 @@ class AVA:
     def has_ava_cookie(self):
         return any(
             c.name == "ubiqua-access-token"
-            for c in self.portal.client._session.cookies.jar
+            for c in self.portal.client.raw_session.cookies.jar
         )
 
     # --- API de conteúdo ---
@@ -119,7 +119,7 @@ class AVA:
         Refaz o prime automaticamente diante da corrida intermitente do SSO
         (respostas de erro/HTML de login).
         """
-        s = self.portal.client._session
+        s = self.portal.client.raw_session
         headers = {
             "Accept": "application/json, text/plain, */*",
             "Referer": f"https://{AVA_HOST}/home",
@@ -184,7 +184,7 @@ class AVA:
         aponta para o pacote real em `/api/scorms/{package_uuid}/play/...`.
         """
         self.prime()
-        s = self.portal.client._session
+        s = self.portal.client.raw_session
         url = f"https://{AVA_HOST}{SCORM_PLAY_PATH.format(uuid=scorm_uuid)}"
         r = s.get(url, params={"source": "library"}, headers={
             "Referer": f"https://{AVA_HOST}/home",

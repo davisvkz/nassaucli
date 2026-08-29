@@ -102,7 +102,8 @@ class _FakeCookieJar:
 class FakeSession:
     """Substitui a `curl_cffi.requests.Session` privada de `transport.Client`.
 
-    Superfície usada por ava.py/media.py via `client._session`:
+    Superfície usada por ava.py/media.py via `client.raw_session` (acessor
+    público desde o passo 12 da migração — antes `client._session`):
     `.get(url, ...)`, `.post(url, ...)`, `.cookies.jar`, `.headers`.
     """
 
@@ -149,6 +150,14 @@ class FakeClient:
         self.account = None  # alguns colaboradores (screenparams) leem isto
         self._raise_on_get = raise_on_get
         self._cookies_out = cookies_out if cookies_out is not None else (cookies or [])
+
+    @property
+    def raw_session(self):
+        return self._session
+
+    @property
+    def host(self):
+        return self._host
 
     def _url(self, path, host=None):
         if path.startswith("http://") or path.startswith("https://"):

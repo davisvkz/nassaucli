@@ -196,7 +196,7 @@ def _dl_scorm(ava, scorm, unit_dir):
         return {"tipo": "scorm", "name": name, "status": f"erro ao localizar pacote: {exc}"}
     try:
         sys.stderr.write(f"[scorm] {name}\n")
-        itens = media.mirror_scorm(ava.portal.client._session, package_base, dest_dir)
+        itens = media.mirror_scorm(ava.portal.client.raw_session, package_base, dest_dir)
         media.write_scorm_launcher(launcher_html, package_base, dest_dir)
         novos = sum(1 for i in itens if not i["skipped"])
         return {"tipo": "scorm", "name": name, "status": "ok", "skipped": novos == 0,

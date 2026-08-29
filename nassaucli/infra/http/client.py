@@ -42,6 +42,18 @@ class Client:
 
     # --- estado da sessão ---
 
+    @property
+    def raw_session(self):
+        """A sessão curl_cffi crua — escape hatch pra quem precisa falar
+        direto com um host fora do portal (AVA, mirror de SCORM). Público
+        de propósito: `ava.py`/`ava_download.py` alcançavam `client._session`
+        (privado) antes; isto documenta o acesso em vez de escondê-lo."""
+        return self._session
+
+    @property
+    def host(self) -> str:
+        return self._host
+
     def get_cookies(self) -> List[Dict]:
         out = []
         for c in self._session.cookies.jar:
