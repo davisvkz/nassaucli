@@ -167,7 +167,7 @@ def test_logout_happy_path(run_cli):
     assert json.loads(r.stdout) == {"ok": True, "account": "alice"}
 
 
-def test_login_cookie_via_cookie_header_happy_path(run_cli, monkeypatch):
+def test_login_via_cookie_header_happy_path(run_cli, monkeypatch):
     """`auth_cmds._probe` recebe o Container (passo 5) e chama
     `container.build_client(...)` — o seam certo pra falsificar é
     `Container.build_client`, não mais `transport.Client`/`auth_cmds.Client`."""
@@ -186,14 +186,14 @@ def test_login_cookie_via_cookie_header_happy_path(run_cli, monkeypatch):
     monkeypatch.setattr(
         Container, "build_client", lambda self, cookies=None, host=None: _FakeProbeClient(cookies)
     )
-    r = run_cli(["login-cookie", "--cookie-header", "a=b; c=d"])
+    r = run_cli(["login", "--cookie-header", "a=b; c=d"])
     assert r.code == 0
     payload = json.loads(r.stdout)
     assert payload["ok"] is True
     assert payload["account"] == "default"
 
 
-def test_login_cookie_browser_extraction_error(run_cli, monkeypatch):
+def test_login_browser_extraction_error(run_cli, monkeypatch):
     from nassaucli.commands import auth_cmds
 
     monkeypatch.setattr(
@@ -201,7 +201,7 @@ def test_login_cookie_browser_extraction_error(run_cli, monkeypatch):
             CookieExtractionError("sem rookiepy")
         )
     )
-    r = run_cli(["login-cookie", "--browser", "chromium"])
+    r = run_cli(["login", "--browser", "chromium"])
     assert r.code == 2
 
 

@@ -18,7 +18,7 @@ class TransportError(RuntimeError):
 
 
 class AuthExpiredError(TransportError):
-    """Sessão inválida/expirada — usuário precisa refazer login-cookie."""
+    """Sessão inválida/expirada — usuário precisa refazer login."""
 
 
 class Client:
@@ -86,7 +86,7 @@ class Client:
             raise AuthExpiredError(str(exc)) from exc
         except sso.SSOError as exc:
             raise AuthExpiredError(
-                f"Falha ao renovar a sessão federada: {exc}. Rode `nassau login-cookie`."
+                f"Falha ao renovar a sessão federada: {exc}. Rode `nassau login`."
             ) from exc
 
     def _do(self, method: str, url: str, **kw):
@@ -105,7 +105,7 @@ class Client:
             if self._is_login(resp):
                 raise AuthExpiredError(
                     "Não foi possível autenticar. Faça login em "
-                    "https://aluno.uninassau.edu.br/ no navegador e rode `nassau login-cookie`."
+                    "https://aluno.uninassau.edu.br/ no navegador e rode `nassau login`."
                 )
         return resp
 

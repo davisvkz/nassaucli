@@ -10,6 +10,15 @@ chamado, trocam curso/turma/turno, iniciam uma transferência) e só disparam
 com `--confirmar`, sem retry entre candidatos ambíguos. Itens em `LEITURA`
 são navegação — visualizar/baixar algo que já existe — e toleram tentar os
 candidatos em ordem, como `documentos.baixar` já faz.
+
+Dois widgets testados ao vivo e confirmados como AJAX puro — um `submit` de
+formulário comum devolve a página IDÊNTICA, sem efeito nenhum, por isso não
+entram em `LEITURA`/`MUTANTES`:
+- **Sino de notificações** (alvo `…SatinUIFramework_wt102$block$wt11` na
+  home): `wtCountNotificacoesNaoLidas` fica em 0 e o postback não muda nada.
+- **Busca global / ElasticSearch** (`wtBtnConsultaES`, `display:none` na
+  home): não há campo de termo na página nem query string que funcione
+  (`?Search=`/`?Termo=`/`?Busca=`/`?q=` — todos devolvem a home inalterada).
 """
 
 from nassaucli import extract, media, postback, textmatch

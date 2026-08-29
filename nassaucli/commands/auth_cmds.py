@@ -1,4 +1,4 @@
-"""Comandos de autenticação: login-cookie, whoami, logout, accounts."""
+"""Comandos de autenticação: login, whoami, logout, accounts."""
 
 import sys
 
@@ -29,7 +29,7 @@ def _probe(cookies, container):
     )
 
 
-def cmd_login_cookie(ctx):
+def cmd_login(ctx):
     args = ctx.args
     if args.cookie_header is not None:
         raw = args.cookie_header
@@ -68,12 +68,12 @@ def cmd_whoami(ctx):
     args = ctx.args
     sess = session.load_session(args.account)
     if not sess or not sess.get("cookies"):
-        raise CliError("Sem sessão ativa. Rode `nassau login-cookie`.", 3)
+        raise CliError("Sem sessão ativa. Rode `nassau login`.", 3)
 
     probe, client = _probe(sess["cookies"], ctx.c)
 
     if not probe["authenticated"]:
-        raise CliError("Sessão expirada. Rode `nassau login-cookie` novamente.", 3)
+        raise CliError("Sessão expirada. Rode `nassau login` novamente.", 3)
 
     # Persiste o jar renovado.
     if sess.get("account") and sess["account"] != "env":

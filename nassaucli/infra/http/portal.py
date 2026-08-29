@@ -20,7 +20,7 @@ class Portal:
         sess = session.load_session(self.account)
         if not sess or not sess.get("cookies"):
             raise NoSessionError(
-                "Nenhuma sessão ativa. Rode `nassau login-cookie` "
+                "Nenhuma sessão ativa. Rode `nassau login` "
                 "(faça login em https://aluno.uninassau.edu.br/ no navegador antes)."
             )
         self.client = Client(cookies=sess["cookies"], host=host)

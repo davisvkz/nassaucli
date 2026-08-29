@@ -1,7 +1,7 @@
 """nassau — CLI do Portal do Aluno UNINASSAU.
 
 Saída JSON por padrão (pipeável a `jq`); use --table para leitura humana.
-Autenticação por reuso dos cookies do navegador (`login-cookie`).
+Autenticação por reuso dos cookies do navegador (`login`).
 """
 
 import sys

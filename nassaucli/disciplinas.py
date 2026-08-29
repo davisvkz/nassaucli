@@ -46,6 +46,9 @@ _PAGE_LINK = re.compile(
     r'<a\b[^>]*class="ListNavigation_PageNumber"[^>]*onclick="([^"]+)"[^>]*>\s*(\d+)\s*</a>',
     re.I,
 )
+# Rótulo de cada "BoxPeriodo" na timeline da home (ex.: "2026.2"); usado por
+# `periodos()`/`trocar_periodo()` — ver docstring de `trocar_periodo`.
+_PERIODO_LABEL = re.compile(r"^\d{4}\.\d$")
 
 
 class DisciplinaError(RuntimeError):
@@ -223,13 +226,21 @@ def _iter_paginas(portal, html, pagina, max_paginas, pausa):
         pagina += 1
 
 
-def listar(portal, max_paginas=MAX_PAGINAS, pausa=PAUSA_PADRAO, *, bruto=False):
-    """Todas as disciplinas do semestre, percorrendo a paginação da lista."""
-    html = portal.get(MEU_CURSO_PATH, host=HOST_ALUNO, timeout=90).text
+def listar(portal, max_paginas=MAX_PAGINAS, pausa=PAUSA_PADRAO, *, bruto=False, html=None):
+    """Todas as disciplinas do semestre, percorrendo a paginação da lista.
+
+    `html`, se passado, é usado como ponto de partida em vez de um novo GET
+    em `MEU_CURSO_PATH` — usado por `notas.coletar(..., periodo=...)` depois
+    de trocar o período letivo selecionado na timeline da home (o resultado
+    do postback JÁ É o HTML da lista no período novo; refazer o GET voltaria
+    pro período "atual" da sessão).
+    """
+    if html is None:
+        html = portal.get(MEU_CURSO_PATH, host=HOST_ALUNO, timeout=90).text
     if LIST_MARKER not in html:
         raise DisciplinaError(
             f"{MEU_CURSO_PATH} não trouxe a lista de disciplinas "
-            f"({LIST_MARKER} ausente). Sessão caiu? Rode `nassau login-cookie`."
+            f"({LIST_MARKER} ausente). Sessão caiu? Rode `nassau login`."
         )
     html, pagina = _rebobinar_pagina_1(portal, html, pausa)
     out, vistos = [], set()
@@ -255,7 +266,7 @@ def selecionar(portal, nome, max_paginas=MAX_PAGINAS, pausa=PAUSA_PADRAO):
     if LIST_MARKER not in html:
         raise DisciplinaError(
             f"{MEU_CURSO_PATH} não trouxe a lista de disciplinas. "
-            "Sessão caiu? Rode `nassau login-cookie`."
+            "Sessão caiu? Rode `nassau login`."
         )
     html, pagina = _rebobinar_pagina_1(portal, html, pausa)
     for pagina, pg_html, state in _iter_paginas(portal, html, pagina, max_paginas, pausa):
@@ -267,3 +278,45 @@ def selecionar(portal, nome, max_paginas=MAX_PAGINAS, pausa=PAUSA_PADRAO):
                 return {"linha": row, "http": r.status_code, "url_final": final,
                         "navegou_para_ava": navegou}
     raise DisciplinaError(f"Disciplina não encontrada na lista do portal: {nome!r}")
+
+
+def _periodos_de(html):
+    """Rótulos de período da timeline (`BoxPeriodo`) presentes no HTML já
+    carregado, na ordem em que aparecem, sem repetir."""
+    vistos, out = set(), []
+    for t in postback_mod.targets(html):
+        if _PERIODO_LABEL.fullmatch(t["texto"]) and t["texto"] not in vistos:
+            vistos.add(t["texto"])
+            out.append(t)
+    return out
+
+
+def periodos(portal):
+    """Períodos letivos que aparecem na timeline da home (mais antigo →
+    mais novo), incluindo períodos futuros sem disciplinas ainda."""
+    html = portal.get(MEU_CURSO_PATH, host=HOST_ALUNO, timeout=90).text
+    return [t["texto"] for t in _periodos_de(html)]
+
+
+def trocar_periodo(portal, periodo):
+    """Troca o período letivo selecionado na timeline (`wtDivTimeLine`) e
+    devolve o HTML de `MEU_CURSO_PATH` já renderizado nesse período — pronto
+    para `listar(html=...)`/`parse_rows`, sem precisar de um novo GET (que
+    voltaria pro período "atual" da sessão).
+
+    A timeline é a mesma página `MeuCursoHome.aspx`; trocar de período troca
+    os cards de disciplina exibidos, o mesmo widget que `listar`/`notas`
+    já leem — por isso não precisa de nenhum parsing novo, só um postback a
+    mais antes de delegar pro fluxo existente.
+    """
+    html = portal.get(MEU_CURSO_PATH, host=HOST_ALUNO, timeout=90).text
+    candidatos = [t for t in _periodos_de(html) if t["texto"] == periodo]
+    if not candidatos:
+        disponiveis = ", ".join(t["texto"] for t in _periodos_de(html)) or "nenhum"
+        raise DisciplinaError(
+            f"Período {periodo!r} não está na timeline da home "
+            f"(disponíveis: {disponiveis})."
+        )
+    alvo = candidatos[0]
+    resp = postback(portal, _form_state(html), alvo["target"], alvo["arg"] or "")
+    return resp.text

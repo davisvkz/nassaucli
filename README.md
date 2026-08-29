@@ -26,13 +26,13 @@ uv tool install --python 3.12 --editable .
 ```bash
 # 1) faça login em https://aluno.uninassau.edu.br/ no seu Chromium
 # 2) importe a sessão:
-nassau login-cookie --browser chromium
+nassau login --browser chromium
 
 # 3) confirme:
 nassau whoami
 
 # alternativa manual (cole o header Cookie do DevTools):
-nassau login-cookie --cookie-header -   # depois cole e Ctrl-D
+nassau login --cookie-header -   # depois cole e Ctrl-D
 ```
 
 Multi-conta: `nassau accounts list`, `nassau accounts use <nome>`,
@@ -44,7 +44,13 @@ Cada um busca a tela real do portal (GET) e extrai o conteúdo em JSON:
 
 `home`, `perfil`, `grade`, `horario`, `financeiro`, `biblioteca`, `renovacao`,
 `disciplinas`, `atividades`, `duvidas`, `dados-financeiros`, `preferencias`,
-`bibvirtual`, `dispensa`, `edicao-matricula`, `valores`, `segunda-chamada`.
+`bibvirtual`, `dispensa`, `edicao-matricula`, `valores`, `segunda-chamada`,
+`negociacao`, `certificados`.
+
+`negociacao` traz a negociação de débitos (responsável financeiro, total em
+aberto, valor a negociar). `certificados` traz diplomas e certificados já
+emitidos ("Nenhum documento disponível no momento" é resposta normal quando
+não há nada emitido ainda).
 
 `valores` e `segunda-chamada` descobrem sozinhos os parâmetros do aluno
 (curso/período/coligada) lendo a home — nada fica hardcoded; use
@@ -52,6 +58,11 @@ Cada um busca a tela real do portal (GET) e extrai o conteúdo em JSON:
 
 `bibvirtual` redireciona para um middleware externo (SSO); a CLI reporta o
 host de destino em vez de tentar extrair conteúdo de terceiro.
+
+`financeiro` traz as DUAS abas do portal no mesmo JSON — `tables[0]` é
+"A pagar", `tables[1]` é "Pagos" (histórico); a troca de aba no portal é só
+CSS/JS, o servidor já manda as duas tabelas prontas. Para o código PIX
+copia-e-cola de uma cobrança, ver `nassau pagamentos` abaixo.
 
 Portal antigo, sob `/portalaluno/` (outro módulo OutSystems, com seus
 próprios ids): `nassau legado home|relatorios|aquisicoes|recomendacao|reserva|cadastro`.
@@ -66,7 +77,26 @@ cards de disciplina da própria home — por isso só existe o que o card mostra
 ```bash
 nassau notas --table
 nassau notas --disciplina "banco de dados"   # filtro tolerante a acento/caixa
+
+nassau notas --periodos                      # períodos na timeline da home
+nassau notas --periodo 2025.2 --table        # troca a timeline antes de listar
 ```
+
+Por padrão só o período "atual" da sessão é lido. `--periodo` troca a
+timeline de períodos da home (`wtDivTimeLine`, o carrossel "2025.2 2026.1
+2026.2 ...") antes de listar — os mesmos cards que já alimentam `notas`, só
+que de outro semestre.
+
+### `nassau pagamentos` — PIX de uma cobrança
+
+```bash
+nassau pagamentos listar --table              # cobranças "A pagar", numeradas
+nassau pagamentos pix 1 --confirmar           # código PIX copia-e-cola
+```
+
+Clicar em "PIX" dispara, no servidor, a geração de uma cobrança PIX real
+(mesmo botão do navegador) — por isso é tratado como ação **MUTANTE**: sem
+`--confirmar`, erro e nada é disparado, no mesmo padrão de `nassau menu abrir`.
 
 ### `nassau documentos` — declarações e histórico
 
@@ -83,6 +113,33 @@ nassau documentos baixar --tudo --saida ./documentos --pausa 0.8
 Slugs: `historico`, `vinculo`, `regularidade`, `ingresso-ead`, `vinculo-ead`,
 `vinculo-ead-polo`, `aprovacao-ead`, `carga-horaria`, `responsavel-financeiro`.
 Também aceita o texto exato do link em vez do slug.
+
+Comprovante de renovação por período (`/Aluno/ComprovanteRenovacao.aspx`,
+diferente de `documentos baixar`/`menu abrir` porque deixa escolher o período
+em vez de pegar cego o que já vier selecionado):
+
+```bash
+nassau documentos comprovante-periodos          # períodos com comprovante disponível
+nassau documentos comprovante --periodo 20262 --saida ./documentos
+nassau documentos comprovante --saida ./documentos   # sem --periodo: o mais recente
+```
+
+### `nassau estagios` — portal de estágios
+
+Módulo próprio (`/Estagios/`), fora de `/Aluno/`, alcançável até agora só por
+`nassau menu abrir "Portal de estágios"`:
+
+```bash
+nassau estagios listar --table       # lista de processos (vazia é normal, não é erro)
+nassau estagios materiais --table    # guia / modelos de documentos / FAQ disponíveis agora
+nassau estagios guia --saida ./estagios   # tenta baixar "Baixe o guia de estágio!"
+```
+
+`estagios guia` é um caso testado e documentado de FALHA HONESTA: o postback
+do link é um `__doPostBack` de verdade, mas devolve a mesma página sem
+arquivo — o comando relata o erro em vez de fingir sucesso (mesmo padrão do
+sino de notificações, abaixo). "Modelos de documentos" fica de fora de
+propósito: o GET devolveu mais de 36 MB e estourou timeout na sondagem.
 
 ### `nassau menu` — itens só acessíveis por postback
 
@@ -120,7 +177,13 @@ nassau ava login                 # autentica e mostra a disciplina atual
 nassau ava unidades --table      # lista as unidades
 nassau ava conteudo              # arquivos/vídeos da disciplina
 nassau ava conteudo --unidade <uuid>   # vídeos + SCORM de uma unidade
-nassau ava progresso | professores | calendario --data 2026-08-01 | tutoriais | weblinks
+nassau ava progresso | professores | tutoriais | weblinks
+nassau ava calendario --de 2026-08-01 --ate 2026-09-30    # padrão: mês corrente
+nassau ava avaliacoes --de 2026-08-01 --ate 2026-09-30    # provas/AOL (calendar/assessments)
+nassau ava sofia                 # link do plano de estudos Sofia (LTI)
+nassau ava forum --table         # tópicos do mural da disciplina
+nassau ava forum --unidade <uuid>   # fórum de uma unidade específica
+nassau ava forum <uuid>          # um tópico + todas as respostas (aninhadas)
 nassau ava raw /units/<uuid>     # GET cru na API de conteúdo
 
 # baixar (vídeos em MP4 + arquivos/ebooks + aulas SCORM interativas)
@@ -128,6 +191,11 @@ nassau ava baixar --unidade <uuid> --saida ./aulas
 nassau ava baixar --tudo --tipo todos --quality max --saida ./aulas
 #   --tipo video|arquivo|scorm|todos   --quality max|1080p|720p|480p|360p|240p
 ```
+
+`calendario` traz só marcadores por dia (`{date, events, count}`); os eventos
+de verdade (prova, aula ao vivo, início/fim de disciplina) vêm de
+`avaliacoes` e, via `ava raw`, de `/calendar/bookings`/`/calendar/academic`/
+`/calendar/terms` — cada um limitado a faixas de ~1 mês pelo servidor.
 
 Organiza em `./aulas/<disciplina>/<unidade>/…` (arquivos da disciplina em
 `_material/`) e **pula o que já foi baixado**. Vídeos vêm do player
@@ -181,13 +249,29 @@ entre páginas da listagem — mantém o ritmo educado pedido nas Notas abaixo.
 > --todas-disciplinas` é quem realmente aproveita a troca (troca e baixa na
 > mesma execução).
 
+## O que foi sondado e NÃO existe
+
+Duas rodadas de varredura ao vivo (sessão real, só leitura) confirmaram que
+os itens abaixo **não têm fonte de dados** no portal — não vale a pena pedir
+de novo sem uma mudança visível no site:
+
+- **Frequência/faltas**: nenhuma tela ou API tem esse dado (nem AVA, nem
+  postback do card de disciplina na home).
+- **Sino de notificações** e **busca global (ElasticSearch)**: widgets AJAX
+  puros — não navegam com um `submit` de formulário comum, só com o `OsAjax`
+  client-side do navegador.
+- **Agenda/compromissos**: vem inteira do Outlook (widget "Compromissos"
+  aponta pra `outlook.office.com`), não é dado do portal.
+- API de conteúdo do AVA (Ser Connect): já mapeada por completo — ver
+  docstring de `nassaucli/ava.py`.
+
 ## Notas
 
 - API interna não documentada (screenservices OutSystems) — pode mudar sem
   aviso. Use com parcimônia, sem loops de scraping agressivo.
 - A descriptografia de cookies no Linux depende da keyring do desktop; se ela
   estiver bloqueada, use `--cookie-header -`.
-- Sessão expira → a CLI detecta e pede novo `login-cookie`.
+- Sessão expira → a CLI detecta e pede novo `login`.
 - Ids de widget do OutSystems (`wt59$...`, `wt100$wt21$wtMenu$...`) mudam a
   cada deploy — por isso `documentos`/`menu` nunca hardcodam um id: resolvem
   o alvo pelo texto do link no HTML lido na hora. Se um rótulo mudar no

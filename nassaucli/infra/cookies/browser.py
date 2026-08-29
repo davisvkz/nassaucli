@@ -58,7 +58,7 @@ def extract(browser: str = "chromium", domains: Optional[List[str]] = None) -> L
         raise CookieExtractionError(
             f"Falha ao ler cookies do {browser}: {exc}. "
             "Se a keyring do desktop estiver bloqueada, desbloqueie-a ou use "
-            "`nassau login-cookie --cookie-header -` colando o header do DevTools."
+            "`nassau login --cookie-header -` colando o header do DevTools."
         ) from exc
 
     cookies: List[Dict] = []

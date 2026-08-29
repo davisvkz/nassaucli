@@ -1,0 +1,60 @@
+<!--
+Fragmento sintético de /Aluno/LinkTelaPagamentos.aspx (aba "A pagar"),
+reproduzindo a estrutura real confirmada ao vivo (nassau financeiro --html):
+uma <table id="..._wtTab_Apagar_table"> com <thead> + uma <tr> por cobrança,
+cada uma com um <a> "PIX" cujo onclick é um OsAjax (mesmo mecanismo de
+postback que documentos/menu/disciplinas já usam). IDs de widget são
+inventados (o texto do link é o que a CLI de fato usa para resolver o alvo,
+nunca o id) — nenhum dado real de conta/aluno aparece aqui.
+-->
+<html>
+<body>
+<form id="form1">
+<input type="hidden" name="__EVENTTARGET" value="" />
+<input type="hidden" name="__EVENTARGUMENT" value="" />
+<input type="hidden" name="__VIEWSTATE" value="VIEWSTATE-FAKE" />
+<input type="hidden" name="__VIEWSTATEGENERATOR" value="VSG-FAKE" />
+<input type="hidden" name="__OSVSTATE" value="OSVSTATE-FAKE" />
+
+<table class="TableRecords responsive-table APagar OSFillParent" cellspacing="0"
+       id="wt15_wt21_wtMainContent_wtMainContent_BoletoUIFramework_wt26_block_wtTab_Apagar_table">
+  <thead>
+    <tr>
+      <th class="TableRecords_Header">Cobrança</th>
+      <th class="TableRecords_Header Text_right">Valor</th>
+      <th class="TableRecords_Header text_center">Vencimento</th>
+      <th class="TableRecords_Header">Situação</th>
+      <th class="TableRecords_Header">Opções de pagamento</th>
+      <th class="TableRecords_Header">Mais opções</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td class="TableRecords_OddLine">Mensalidade EAD SET/2026</td>
+      <td class="TableRecords_OddLine Text_right">R$ 58,99</td>
+      <td class="TableRecords_OddLine text_center">15/09/2026</td>
+      <td class="TableRecords_OddLine">A vencer</td>
+      <td class="TableRecords_OddLine">
+        <a id="wt15_..._wtTab_Apagar_table_ctl03_wt79" tabindex="1" class="button-link-secondary"
+           onclick="OsAjax(arguments[0] || window.event,'wt15_..._wtTab_Apagar_table_ctl03_wt79','wt15$wt21$wtMainContent$wtMainContent$BoletoUIFramework_wt26$block$wtTab_Apagar_table$ctl03$wt79','','__OSVSTATE,','');return false;">PIX</a>
+        <a id="wt15_..._wtTab_Apagar_table_ctl03_wt80" tabindex="2" class="button-link-secondary"
+           onclick="OsAjax(arguments[0] || window.event,'wt15_..._wtTab_Apagar_table_ctl03_wt80','wt15$wt21$wtMainContent$wtMainContent$BoletoUIFramework_wt26$block$wtTab_Apagar_table$ctl03$wt80','','__OSVSTATE,','');return false;">Crédito</a>
+      </td>
+      <td class="TableRecords_OddLine"></td>
+    </tr>
+    <tr>
+      <td class="TableRecords_EvenLine">Mensalidade EAD OUT/2026</td>
+      <td class="TableRecords_EvenLine Text_right">R$ 124,38</td>
+      <td class="TableRecords_EvenLine text_center">15/10/2026</td>
+      <td class="TableRecords_EvenLine">A vencer</td>
+      <td class="TableRecords_EvenLine">
+        <a id="wt15_..._wtTab_Apagar_table_ctl04_wt79" tabindex="3" class="button-link-secondary"
+           onclick="OsAjax(arguments[0] || window.event,'wt15_..._wtTab_Apagar_table_ctl04_wt79','wt15$wt21$wtMainContent$wtMainContent$BoletoUIFramework_wt26$block$wtTab_Apagar_table$ctl04$wt79','','__OSVSTATE,','');return false;">PIX</a>
+      </td>
+      <td class="TableRecords_EvenLine"></td>
+    </tr>
+  </tbody>
+</table>
+</form>
+</body>
+</html>

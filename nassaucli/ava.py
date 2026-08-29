@@ -7,9 +7,34 @@ na mesma origem (`/api/resources/student/content`), autenticada pelos cookies
 Fluxo de auth (sem senha): renova a sessão OutSystems via `sso.establish()` e
 então GET em `/Aluno/AVASerConnectSSO.aspx`, que completa o SSO por redirects
 HTTP e seta os cookies `ubiqua-access-token`/`ubiqua-discipline`/`ubiqua-origin`.
+
+Rotas descobertas lendo o bundle JS do SPA (Next.js), todas sob `CONTENT_BASE`:
+`/threads` (fórum), `/discipline/sofia` (plano de estudos LTI Sofia), e
+`/calendar/{assessments,bookings,academic,terms}` (o calendário "de verdade";
+`/calendar/summary` só devolve marcadores por dia, não os eventos). Sondas
+negativas confirmadas (não gastar tempo re-testando): `/activities`,
+`/assignments`, `/grades`, `/evaluations`, `/notifications`, `/frequency`,
+`/attendance`, `/forum`, `/messages` — todos `NOT_FOUND`.
+
+Segunda rodada de sondagem (ainda mais exaustiva, ~90 paths numa sessão só):
+`/profile`, `/student`, `/me`, `/disciplines`, `/enrollments`, `/banners`,
+`/announcements`, `/warnings`, `/library`, `/books`, `/faq`, `/help`,
+`/glossary`, `/bibliography`, `/schedule`, `/mediators`, `/ranking`,
+`/gamification`, `/badges`, `/certificates`, `/surveys`, `/nps`,
+`/favorites`, `/bookmarks`, `/annotations`, `/notes`, `/highlights`,
+`/downloads`, `/discipline/summary`, `/discipline/units`, `/discipline/menu`,
+`/discipline/plan`, `/syllabus`, `/statistics`, `/quizzes`, `/exams`,
+`/tasks`, `/deliveries`, `/submissions`, `/portfolio` (e as variantes
+`/discipline/<nome>` de cada uma) — todos `NOT_FOUND` também. Bases
+alternativas de API no mesmo host (`/api/resources/student` sem sufixo,
+`/api/resources`, `/api/student`, `/api`, `/api/scorms`, `/api/health`,
+`/api/version`) → 404 puro (nem chega a devolver o envelope `{status,error}`
+do Ubiqua). Conclusão: a API de conteúdo do Ser Connect está mapeada por
+completo — não vale a pena sondar mais.
 """
 
 import time
+from datetime import date, timedelta
 
 from nassaucli import disciplinas as disc_mod
 from nassaucli.infra.http import sso
@@ -20,6 +45,25 @@ AVA_HOST = "serconnect.sereducacional.com"
 AVA_SSO_PATH = "/Aluno/AVASerConnectSSO.aspx"
 CONTENT_BASE = f"https://{AVA_HOST}/api/resources/student/content"
 SCORM_PLAY_PATH = "/api/resources/scorms/play/{uuid}"
+
+# `/calendar/<tipo>` — ver docstring do módulo.
+CALENDAR_TYPES = ("assessments", "bookings", "academic", "terms")
+
+
+def _month_ranges(start_date, end_date):
+    """Fatia [start_date, end_date] (strings "YYYY-MM-DD") em pedaços de até
+    um mês corrido — `/calendar/bookings` rejeita faixas maiores com
+    `DATE_RANGE_EXCEEDS_LIMIT`; os outros tipos toleram, mas fatiar sempre é
+    inofensivo e mantém um único código de chamada."""
+    d0 = date.fromisoformat(start_date)
+    d1 = date.fromisoformat(end_date)
+    if d1 < d0:
+        raise ValueError(f"end_date ({end_date}) é anterior a start_date ({start_date}).")
+    cur = d0
+    while cur <= d1:
+        nxt = min(cur + timedelta(days=30), d1)
+        yield cur.isoformat(), nxt.isoformat()
+        cur = nxt + timedelta(days=1)
 
 
 class AVAError(RuntimeError):
@@ -166,14 +210,60 @@ class AVA:
     def teachers(self):
         return self._result("/discipline/teachers")
 
-    def calendar(self, start_date=""):
-        return self._result(f"/calendar/summary?start_date={start_date}")
+    def calendar(self, start_date, end_date):
+        """Marcadores por dia (`{date, events: [...], count}`), não os eventos
+        em si — a API exige os dois limites da faixa. Para os eventos de
+        verdade, use `calendar_events`."""
+        return self._result(
+            f"/calendar/summary?start_date={start_date}&end_date={end_date}"
+        )
+
+    def calendar_events(self, tipo, start_date, end_date):
+        """Eventos reais de um tipo (`CALENDAR_TYPES`) na faixa pedida.
+
+        Fatia a faixa em blocos de até um mês (ver `_month_ranges`) porque
+        `/calendar/bookings` rejeita faixas longas com
+        `DATE_RANGE_EXCEEDS_LIMIT`; concatena os resultados de todos os
+        blocos.
+        """
+        if tipo not in CALENDAR_TYPES:
+            raise AVAError(
+                f"tipo de calendário desconhecido: {tipo!r} "
+                f"(esperado um de {', '.join(CALENDAR_TYPES)})"
+            )
+        out = []
+        for chunk_start, chunk_end in _month_ranges(start_date, end_date):
+            out.extend(self._result(
+                f"/calendar/{tipo}?start_date={chunk_start}&end_date={chunk_end}"
+            ) or [])
+        return out
 
     def tutorials(self):
         return self._result("/tutorials")
 
     def weblinks(self):
         return self._result("/weblinks/")
+
+    def sofia(self):
+        """Plano de estudos LTI Sofia: `{uuid, name, url}` (a `url` é o
+        launch LTI já autenticado, casa com `discipline()["uses_sofia_lti"]`)."""
+        return self._result("/discipline/sofia")
+
+    # --- fórum ---
+
+    def threads(self, unit_uuid="general", search="", page=1, limit=10):
+        """Tópicos do fórum. `unit_uuid="general"` = mural geral da
+        disciplina; passe o uuid de uma unidade para o fórum dela."""
+        return self._result(
+            f"/threads?unit_uuid={unit_uuid}&search={search}&page={page}&limit={limit}"
+        )
+
+    def thread(self, uuid):
+        return self._result(f"/threads/{uuid}")
+
+    def thread_replies(self, uuid):
+        """Respostas do tópico, já aninhadas (`reply["replies"]` = sub-respostas)."""
+        return self._result(f"/threads/{uuid}/replies")
 
     def scorm_launcher_html(self, scorm_uuid, timeout=60):
         """GET a página de lançamento de um pacote SCORM (`unit["scorm"]["uuid"]`).

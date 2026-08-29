@@ -8,6 +8,7 @@ específicos de cada subcomando.
 
 import sys
 import time
+from datetime import date, timedelta
 
 from nassaucli import ava as ava_mod
 from nassaucli import ava_download
@@ -36,7 +37,7 @@ def cmd_login(ctx):
         if not ava.has_ava_cookie():
             raise CliError(
                 "Não foi possível autenticar no AVA (cookie ubiqua ausente). "
-                "Faça login no navegador e rode `nassau login-cookie`.",
+                "Faça login no navegador e rode `nassau login`.",
                 3,
             )
         disc = ava.discipline(light=True)
@@ -78,8 +79,51 @@ def cmd_professores(ctx):
     return _run(ctx, lambda a: a.teachers())
 
 
+def _mes_corrente():
+    """(início, fim) do mês corrente, como fallback quando --de/--ate faltam."""
+    hoje = date.today()
+    inicio = hoje.replace(day=1)
+    fim = date(hoje.year + (hoje.month == 12), (hoje.month % 12) + 1, 1) - timedelta(days=1)
+    return inicio.isoformat(), fim.isoformat()
+
+
 def cmd_calendario(ctx):
-    return _run(ctx, lambda a: a.calendar(ctx.args.data or ""))
+    args = ctx.args
+    de, ate = args.de, args.ate
+    if not de or not ate:
+        de_default, ate_default = _mes_corrente()
+        de, ate = de or de_default, ate or ate_default
+    return _run(ctx, lambda a: a.calendar(de, ate))
+
+
+def cmd_avaliacoes(ctx):
+    """`/calendar/assessments` — avaliações/provas da disciplina (ver docstring
+    de `ava.calendar_events`: `/calendar/summary` só traz marcadores, não isto)."""
+    args = ctx.args
+    de, ate = args.de, args.ate
+    if not de or not ate:
+        de_default, ate_default = _mes_corrente()
+        de, ate = de or de_default, ate or ate_default
+    return _run(ctx, lambda a: a.calendar_events("assessments", de, ate))
+
+
+def cmd_sofia(ctx):
+    return _run(ctx, lambda a: a.sofia())
+
+
+def cmd_forum(ctx):
+    """Sem `uuid`: lista os tópicos. Com `uuid`: mostra o tópico + respostas."""
+    args = ctx.args
+    if args.uuid:
+        def go(ava):
+            topico = ava.thread(args.uuid)
+            respostas = ava.thread_replies(args.uuid)
+            return {"topico": topico, "respostas": respostas}
+        return _run(ctx, go)
+    return _run(ctx, lambda a: a.threads(
+        unit_uuid=args.unidade or "general", search=args.busca or "",
+        page=args.pagina, limit=args.limite,
+    ))
 
 
 def cmd_tutoriais(ctx):

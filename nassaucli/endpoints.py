@@ -20,6 +20,16 @@ Cada entrada é `{path, strategy, help, ...}`. Campos opcionais:
 - `externo`   — `True` quando a tela redireciona para fora do host do portal
                 (ex.: middleware de biblioteca); nesse caso `portal_cmds`
                 relata o host externo em vez de tentar extrair conteúdo dele.
+
+Paths sondados ao vivo que NÃO entram aqui (evita re-sondagem):
+`/Aluno/Calendario.aspx` e `/Aluno/MatrizCurricular.aspx` respondem 200 mas
+são esqueletos vazios de um portal novo (`Template_Satin`) ainda não
+lançado — o menu que eles trazem (Prova Colegiada, Vagas, Biblioteca Física,
+Negociação de Débitos...) é só copy inerte, sem conteúdo carregado.
+`/Aluno/ProvaColegiada.aspx` e `/Aluno/Enquete.aspx` redirecionam para a home
+sem conteúdo próprio. `/PortalDoFormando/` devolve "Invalid Permissions"
+nesta conta. `/Estagios/EstagioModeloDocumentos.aspx` devolveu >36 MB e
+estourou timeout — ver docstring de `estagios.py`.
 """
 
 from nassaucli.constants import HOST_ALUNO
@@ -75,6 +85,16 @@ SCREENS = {
         "path": "/Aluno/AtividadesComplementaresListagem.aspx",
         "strategy": "auto",
         "help": "Atividades complementares.",
+    },
+    "negociacao": {
+        "path": "/Aluno/Negociacao.aspx",
+        "strategy": "auto",
+        "help": "Negociação de débitos (responsável financeiro, total em aberto).",
+    },
+    "certificados": {
+        "path": "/Aluno/CertificadosDiplomas.aspx",
+        "strategy": "auto",
+        "help": "Diplomas e certificados já emitidos.",
     },
     "duvidas": {
         "path": "/Aluno/DuvidasFrequentes.aspx",

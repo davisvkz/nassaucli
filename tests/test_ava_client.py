@@ -172,3 +172,94 @@ class _Resp:
         import json as _json
 
         return _json.loads(self.text)
+
+
+# --- fórum, sofia, calendário (achados da varredura ao vivo do SPA) ---
+
+def test_threads_hits_the_threads_endpoint_with_query_params():
+    session = FakeSession(
+        routes={
+            _SSO_URL: _Resp("ok"),
+            ava.CONTENT_BASE + "/threads?unit_uuid=general&search=&page=1&limit=10":
+                _Resp('{"status":"OK","result":[{"uuid":"t1","title":"Dúvida"}]}'),
+        }
+    )
+    a = ava.AVA(_FakePortal(session))
+    assert a.threads() == [{"uuid": "t1", "title": "Dúvida"}]
+
+
+def test_thread_and_thread_replies_hit_expected_paths():
+    session = FakeSession(
+        routes={
+            _SSO_URL: _Resp("ok"),
+            # mais específico primeiro: FakeSession casa por substring ("in"),
+            # então "/threads/t1" bateria também em "/threads/t1/replies".
+            ava.CONTENT_BASE + "/threads/t1/replies": _Resp('{"status":"OK","result":[]}'),
+            ava.CONTENT_BASE + "/threads/t1": _Resp('{"status":"OK","result":{"uuid":"t1"}}'),
+        }
+    )
+    a = ava.AVA(_FakePortal(session))
+    assert a.thread("t1") == {"uuid": "t1"}
+    assert a.thread_replies("t1") == []
+
+
+def test_sofia_hits_discipline_sofia():
+    session = FakeSession(
+        routes={
+            _SSO_URL: _Resp("ok"),
+            ava.CONTENT_BASE + "/discipline/sofia":
+                _Resp('{"status":"OK","result":{"url":"https://sofialti.example/launch"}}'),
+        }
+    )
+    a = ava.AVA(_FakePortal(session))
+    assert a.sofia() == {"url": "https://sofialti.example/launch"}
+
+
+def test_calendar_requires_both_dates_in_the_query():
+    """Regressão do bug ao vivo: `?start_date=` sem `end_date` -> 400
+    VALIDATION_ERROR no servidor real. `calendar()` precisa mandar os dois."""
+    session = FakeSession(
+        routes={
+            _SSO_URL: _Resp("ok"),
+            ava.CONTENT_BASE + "/calendar/summary?start_date=2026-08-01&end_date=2026-08-31":
+                _Resp('{"status":"OK","result":[{"date":"2026-08-01","events":[],"count":0}]}'),
+        }
+    )
+    a = ava.AVA(_FakePortal(session))
+    assert a.calendar("2026-08-01", "2026-08-31") == [
+        {"date": "2026-08-01", "events": [], "count": 0}
+    ]
+
+
+def test_month_ranges_slices_long_intervals():
+    chunks = list(ava._month_ranges("2026-07-01", "2027-03-01"))
+    assert chunks[0][0] == "2026-07-01"
+    assert chunks[-1][1] == "2027-03-01"
+    # cada pedaço tem no máximo 31 dias corridos (30 + o dia inicial)
+    from datetime import date
+    for start, end in chunks:
+        assert (date.fromisoformat(end) - date.fromisoformat(start)).days <= 30
+    # contíguo: o fim de um pedaço é o dia antes do início do próximo
+    from datetime import timedelta
+    for (s1, e1), (s2, _e2) in zip(chunks, chunks[1:]):
+        assert date.fromisoformat(s2) == date.fromisoformat(e1) + timedelta(days=1)
+
+
+def test_calendar_events_concatenates_across_month_chunks():
+    """Faixa de 8 meses -> várias chamadas a /calendar/<tipo>, resultado
+    concatenado (regressão do 400 DATE_RANGE_EXCEEDS_LIMIT visto ao vivo em
+    /calendar/bookings para faixas longas)."""
+    session = FakeSession(routes={_SSO_URL: _Resp("ok")})
+    a = ava.AVA(_FakePortal(session))
+    for start, end in ava._month_ranges("2026-07-01", "2027-03-01"):
+        url = f"{ava.CONTENT_BASE}/calendar/assessments?start_date={start}&end_date={end}"
+        session.routes[url] = _Resp(f'{{"status":"OK","result":[{{"start":"{start}"}}]}}')
+    eventos = a.calendar_events("assessments", "2026-07-01", "2027-03-01")
+    n_chunks = len(list(ava._month_ranges("2026-07-01", "2027-03-01")))
+    assert len(eventos) == n_chunks
+
+
+def test_calendar_events_rejects_unknown_type():
+    a = ava.AVA(_FakePortal(FakeSession()))
+    with pytest.raises(ava.AVAError):
+        a.calendar_events("boletim", "2026-01-01", "2026-01-31")

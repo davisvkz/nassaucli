@@ -21,3 +21,14 @@ def cmd_baixar(ctx):
     if not args.chave:
         raise CliError('Informe <slug|"texto do link"> ou --tudo.', 2)
     return doc_mod.baixar(portal, args.chave, args.saida)
+
+
+def cmd_comprovante_periodos(ctx):
+    portal = ctx.c.portal()
+    return {"periodos": doc_mod.periodos_comprovante(portal)}
+
+
+def cmd_comprovante(ctx):
+    args = ctx.args
+    portal = ctx.c.portal()
+    return doc_mod.baixar_comprovante(portal, getattr(args, "periodo", None), args.saida)

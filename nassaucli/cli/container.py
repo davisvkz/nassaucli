@@ -45,7 +45,7 @@ class Container:
     def build_client(self, cookies=None, host: str = DEFAULT_HOST):
         """Substitui a construção direta de `transport.Client` em
         `auth_cmds._probe` — usada para validar cookies ainda não salvos
-        (login-cookie/whoami), por isso não passa por `.portal()` (que exige
+        (login/whoami), por isso não passa por `.portal()` (que exige
         uma sessão já persistida)."""
         from nassaucli.infra.http.client import Client
 

@@ -12,7 +12,7 @@
     "required": true,
     "children": [
       {
-        "name": "login-cookie",
+        "name": "login",
         "parser": {
           "actions": [
             {
@@ -853,6 +853,142 @@
       },
       {
         "name": "atividades",
+        "parser": {
+          "actions": [
+            {
+              "kind": "_StoreTrueAction",
+              "option_strings": [
+                "--html"
+              ],
+              "dest": "html",
+              "nargs": 0,
+              "const": true,
+              "default": false,
+              "type": null,
+              "choices": null,
+              "required": false,
+              "metavar": null,
+              "help": "Retorna o HTML cru do screen."
+            },
+            {
+              "kind": "_StoreTrueAction",
+              "option_strings": [
+                "--text"
+              ],
+              "dest": "text",
+              "nargs": 0,
+              "const": true,
+              "default": false,
+              "type": null,
+              "choices": null,
+              "required": false,
+              "metavar": null,
+              "help": "Força extração de texto visível."
+            },
+            {
+              "kind": "_StoreAction",
+              "option_strings": [
+                "--account"
+              ],
+              "dest": "account",
+              "nargs": null,
+              "const": null,
+              "default": null,
+              "type": null,
+              "choices": null,
+              "required": false,
+              "metavar": null,
+              "help": "Conta a usar (padrão: ativa)."
+            },
+            {
+              "kind": "_StoreTrueAction",
+              "option_strings": [
+                "--table"
+              ],
+              "dest": "table",
+              "nargs": 0,
+              "const": true,
+              "default": false,
+              "type": null,
+              "choices": null,
+              "required": false,
+              "metavar": null,
+              "help": "Saída em tabela em vez de JSON."
+            }
+          ],
+          "subparsers": null
+        }
+      },
+      {
+        "name": "negociacao",
+        "parser": {
+          "actions": [
+            {
+              "kind": "_StoreTrueAction",
+              "option_strings": [
+                "--html"
+              ],
+              "dest": "html",
+              "nargs": 0,
+              "const": true,
+              "default": false,
+              "type": null,
+              "choices": null,
+              "required": false,
+              "metavar": null,
+              "help": "Retorna o HTML cru do screen."
+            },
+            {
+              "kind": "_StoreTrueAction",
+              "option_strings": [
+                "--text"
+              ],
+              "dest": "text",
+              "nargs": 0,
+              "const": true,
+              "default": false,
+              "type": null,
+              "choices": null,
+              "required": false,
+              "metavar": null,
+              "help": "Força extração de texto visível."
+            },
+            {
+              "kind": "_StoreAction",
+              "option_strings": [
+                "--account"
+              ],
+              "dest": "account",
+              "nargs": null,
+              "const": null,
+              "default": null,
+              "type": null,
+              "choices": null,
+              "required": false,
+              "metavar": null,
+              "help": "Conta a usar (padrão: ativa)."
+            },
+            {
+              "kind": "_StoreTrueAction",
+              "option_strings": [
+                "--table"
+              ],
+              "dest": "table",
+              "nargs": 0,
+              "const": true,
+              "default": false,
+              "type": null,
+              "choices": null,
+              "required": false,
+              "metavar": null,
+              "help": "Saída em tabela em vez de JSON."
+            }
+          ],
+          "subparsers": null
+        }
+      },
+      {
+        "name": "certificados",
         "parser": {
           "actions": [
             {
@@ -1995,6 +2131,36 @@
             {
               "kind": "_StoreAction",
               "option_strings": [
+                "--periodo"
+              ],
+              "dest": "periodo",
+              "nargs": null,
+              "const": null,
+              "default": null,
+              "type": null,
+              "choices": null,
+              "required": false,
+              "metavar": null,
+              "help": "Período letivo (ex.: \"2026.2\"), da timeline da home; padrão: o atual."
+            },
+            {
+              "kind": "_StoreTrueAction",
+              "option_strings": [
+                "--periodos"
+              ],
+              "dest": "periodos",
+              "nargs": 0,
+              "const": true,
+              "default": false,
+              "type": null,
+              "choices": null,
+              "required": false,
+              "metavar": null,
+              "help": "Só lista os períodos disponíveis na timeline (ignora as demais flags)."
+            },
+            {
+              "kind": "_StoreAction",
+              "option_strings": [
                 "--paginas"
               ],
               "dest": "paginas",
@@ -2197,6 +2363,112 @@
                   ],
                   "subparsers": null
                 }
+              },
+              {
+                "name": "comprovante-periodos",
+                "parser": {
+                  "actions": [
+                    {
+                      "kind": "_StoreAction",
+                      "option_strings": [
+                        "--account"
+                      ],
+                      "dest": "account",
+                      "nargs": null,
+                      "const": null,
+                      "default": null,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Conta a usar (padrão: ativa)."
+                    },
+                    {
+                      "kind": "_StoreTrueAction",
+                      "option_strings": [
+                        "--table"
+                      ],
+                      "dest": "table",
+                      "nargs": 0,
+                      "const": true,
+                      "default": false,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Saída em tabela em vez de JSON."
+                    }
+                  ],
+                  "subparsers": null
+                }
+              },
+              {
+                "name": "comprovante",
+                "parser": {
+                  "actions": [
+                    {
+                      "kind": "_StoreAction",
+                      "option_strings": [
+                        "--periodo"
+                      ],
+                      "dest": "periodo",
+                      "nargs": null,
+                      "const": null,
+                      "default": null,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Período letivo (ex.: 20262); padrão: o mais recente."
+                    },
+                    {
+                      "kind": "_StoreAction",
+                      "option_strings": [
+                        "--saida"
+                      ],
+                      "dest": "saida",
+                      "nargs": null,
+                      "const": null,
+                      "default": "./documentos",
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Pasta de saída (padrão: ./documentos)."
+                    },
+                    {
+                      "kind": "_StoreAction",
+                      "option_strings": [
+                        "--account"
+                      ],
+                      "dest": "account",
+                      "nargs": null,
+                      "const": null,
+                      "default": null,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Conta a usar (padrão: ativa)."
+                    },
+                    {
+                      "kind": "_StoreTrueAction",
+                      "option_strings": [
+                        "--table"
+                      ],
+                      "dest": "table",
+                      "nargs": 0,
+                      "const": true,
+                      "default": false,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Saída em tabela em vez de JSON."
+                    }
+                  ],
+                  "subparsers": null
+                }
               }
             ]
           }
@@ -2294,6 +2566,263 @@
                       "required": false,
                       "metavar": null,
                       "help": "Exigido para itens que mudam algo de verdade no portal."
+                    },
+                    {
+                      "kind": "_StoreAction",
+                      "option_strings": [
+                        "--account"
+                      ],
+                      "dest": "account",
+                      "nargs": null,
+                      "const": null,
+                      "default": null,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Conta a usar (padrão: ativa)."
+                    },
+                    {
+                      "kind": "_StoreTrueAction",
+                      "option_strings": [
+                        "--table"
+                      ],
+                      "dest": "table",
+                      "nargs": 0,
+                      "const": true,
+                      "default": false,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Saída em tabela em vez de JSON."
+                    }
+                  ],
+                  "subparsers": null
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "pagamentos",
+        "parser": {
+          "actions": [],
+          "subparsers": {
+            "dest": "pagamentos_action",
+            "required": true,
+            "children": [
+              {
+                "name": "listar",
+                "parser": {
+                  "actions": [
+                    {
+                      "kind": "_StoreAction",
+                      "option_strings": [
+                        "--account"
+                      ],
+                      "dest": "account",
+                      "nargs": null,
+                      "const": null,
+                      "default": null,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Conta a usar (padrão: ativa)."
+                    },
+                    {
+                      "kind": "_StoreTrueAction",
+                      "option_strings": [
+                        "--table"
+                      ],
+                      "dest": "table",
+                      "nargs": 0,
+                      "const": true,
+                      "default": false,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Saída em tabela em vez de JSON."
+                    }
+                  ],
+                  "subparsers": null
+                }
+              },
+              {
+                "name": "pix",
+                "parser": {
+                  "actions": [
+                    {
+                      "kind": "_StoreAction",
+                      "option_strings": [],
+                      "dest": "indice",
+                      "nargs": null,
+                      "const": null,
+                      "default": null,
+                      "type": null,
+                      "choices": null,
+                      "required": true,
+                      "metavar": null,
+                      "help": "Índice da cobrança em \"nassau financeiro --table\" (1-based, aba A pagar)."
+                    },
+                    {
+                      "kind": "_StoreTrueAction",
+                      "option_strings": [
+                        "--confirmar"
+                      ],
+                      "dest": "confirmar",
+                      "nargs": 0,
+                      "const": true,
+                      "default": false,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Exigido: dispara a geração de uma cobrança PIX real no financeiro."
+                    },
+                    {
+                      "kind": "_StoreAction",
+                      "option_strings": [
+                        "--account"
+                      ],
+                      "dest": "account",
+                      "nargs": null,
+                      "const": null,
+                      "default": null,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Conta a usar (padrão: ativa)."
+                    },
+                    {
+                      "kind": "_StoreTrueAction",
+                      "option_strings": [
+                        "--table"
+                      ],
+                      "dest": "table",
+                      "nargs": 0,
+                      "const": true,
+                      "default": false,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Saída em tabela em vez de JSON."
+                    }
+                  ],
+                  "subparsers": null
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "estagios",
+        "parser": {
+          "actions": [],
+          "subparsers": {
+            "dest": "estagios_action",
+            "required": true,
+            "children": [
+              {
+                "name": "listar",
+                "parser": {
+                  "actions": [
+                    {
+                      "kind": "_StoreAction",
+                      "option_strings": [
+                        "--account"
+                      ],
+                      "dest": "account",
+                      "nargs": null,
+                      "const": null,
+                      "default": null,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Conta a usar (padrão: ativa)."
+                    },
+                    {
+                      "kind": "_StoreTrueAction",
+                      "option_strings": [
+                        "--table"
+                      ],
+                      "dest": "table",
+                      "nargs": 0,
+                      "const": true,
+                      "default": false,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Saída em tabela em vez de JSON."
+                    }
+                  ],
+                  "subparsers": null
+                }
+              },
+              {
+                "name": "materiais",
+                "parser": {
+                  "actions": [
+                    {
+                      "kind": "_StoreAction",
+                      "option_strings": [
+                        "--account"
+                      ],
+                      "dest": "account",
+                      "nargs": null,
+                      "const": null,
+                      "default": null,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Conta a usar (padrão: ativa)."
+                    },
+                    {
+                      "kind": "_StoreTrueAction",
+                      "option_strings": [
+                        "--table"
+                      ],
+                      "dest": "table",
+                      "nargs": 0,
+                      "const": true,
+                      "default": false,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Saída em tabela em vez de JSON."
+                    }
+                  ],
+                  "subparsers": null
+                }
+              },
+              {
+                "name": "guia",
+                "parser": {
+                  "actions": [
+                    {
+                      "kind": "_StoreAction",
+                      "option_strings": [
+                        "--saida"
+                      ],
+                      "dest": "saida",
+                      "nargs": null,
+                      "const": null,
+                      "default": "./estagios",
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Pasta de saída (padrão: ./estagios)."
                     },
                     {
                       "kind": "_StoreAction",
@@ -2906,9 +3435,9 @@
                     {
                       "kind": "_StoreAction",
                       "option_strings": [
-                        "--data"
+                        "--de"
                       ],
-                      "dest": "data",
+                      "dest": "de",
                       "nargs": null,
                       "const": null,
                       "default": null,
@@ -2916,7 +3445,239 @@
                       "choices": null,
                       "required": false,
                       "metavar": null,
-                      "help": "start_date (YYYY-MM-DD)."
+                      "help": "start_date (YYYY-MM-DD); padrão: início do mês corrente."
+                    },
+                    {
+                      "kind": "_StoreAction",
+                      "option_strings": [
+                        "--ate"
+                      ],
+                      "dest": "ate",
+                      "nargs": null,
+                      "const": null,
+                      "default": null,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "end_date (YYYY-MM-DD); padrão: fim do mês corrente."
+                    },
+                    {
+                      "kind": "_StoreAction",
+                      "option_strings": [
+                        "--account"
+                      ],
+                      "dest": "account",
+                      "nargs": null,
+                      "const": null,
+                      "default": null,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Conta a usar (padrão: ativa)."
+                    },
+                    {
+                      "kind": "_StoreTrueAction",
+                      "option_strings": [
+                        "--table"
+                      ],
+                      "dest": "table",
+                      "nargs": 0,
+                      "const": true,
+                      "default": false,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Saída em tabela em vez de JSON."
+                    }
+                  ],
+                  "subparsers": null
+                }
+              },
+              {
+                "name": "avaliacoes",
+                "parser": {
+                  "actions": [
+                    {
+                      "kind": "_StoreAction",
+                      "option_strings": [
+                        "--de"
+                      ],
+                      "dest": "de",
+                      "nargs": null,
+                      "const": null,
+                      "default": null,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "start_date (YYYY-MM-DD); padrão: início do mês corrente."
+                    },
+                    {
+                      "kind": "_StoreAction",
+                      "option_strings": [
+                        "--ate"
+                      ],
+                      "dest": "ate",
+                      "nargs": null,
+                      "const": null,
+                      "default": null,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "end_date (YYYY-MM-DD); padrão: fim do mês corrente."
+                    },
+                    {
+                      "kind": "_StoreAction",
+                      "option_strings": [
+                        "--account"
+                      ],
+                      "dest": "account",
+                      "nargs": null,
+                      "const": null,
+                      "default": null,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Conta a usar (padrão: ativa)."
+                    },
+                    {
+                      "kind": "_StoreTrueAction",
+                      "option_strings": [
+                        "--table"
+                      ],
+                      "dest": "table",
+                      "nargs": 0,
+                      "const": true,
+                      "default": false,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Saída em tabela em vez de JSON."
+                    }
+                  ],
+                  "subparsers": null
+                }
+              },
+              {
+                "name": "sofia",
+                "parser": {
+                  "actions": [
+                    {
+                      "kind": "_StoreAction",
+                      "option_strings": [
+                        "--account"
+                      ],
+                      "dest": "account",
+                      "nargs": null,
+                      "const": null,
+                      "default": null,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Conta a usar (padrão: ativa)."
+                    },
+                    {
+                      "kind": "_StoreTrueAction",
+                      "option_strings": [
+                        "--table"
+                      ],
+                      "dest": "table",
+                      "nargs": 0,
+                      "const": true,
+                      "default": false,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Saída em tabela em vez de JSON."
+                    }
+                  ],
+                  "subparsers": null
+                }
+              },
+              {
+                "name": "forum",
+                "parser": {
+                  "actions": [
+                    {
+                      "kind": "_StoreAction",
+                      "option_strings": [],
+                      "dest": "uuid",
+                      "nargs": "?",
+                      "const": null,
+                      "default": null,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "UUID do tópico a ver (de `ava forum`); omitido, lista os tópicos."
+                    },
+                    {
+                      "kind": "_StoreAction",
+                      "option_strings": [
+                        "--unidade"
+                      ],
+                      "dest": "unidade",
+                      "nargs": null,
+                      "const": null,
+                      "default": null,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "UUID da unidade (padrão: mural geral da disciplina)."
+                    },
+                    {
+                      "kind": "_StoreAction",
+                      "option_strings": [
+                        "--busca"
+                      ],
+                      "dest": "busca",
+                      "nargs": null,
+                      "const": null,
+                      "default": null,
+                      "type": null,
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Filtro de texto no título/descrição."
+                    },
+                    {
+                      "kind": "_StoreAction",
+                      "option_strings": [
+                        "--pagina"
+                      ],
+                      "dest": "pagina",
+                      "nargs": null,
+                      "const": null,
+                      "default": 1,
+                      "type": "int",
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Página (padrão: 1)."
+                    },
+                    {
+                      "kind": "_StoreAction",
+                      "option_strings": [
+                        "--limite"
+                      ],
+                      "dest": "limite",
+                      "nargs": null,
+                      "const": null,
+                      "default": 10,
+                      "type": "int",
+                      "choices": null,
+                      "required": false,
+                      "metavar": null,
+                      "help": "Itens por página (padrão: 10)."
                     },
                     {
                       "kind": "_StoreAction",

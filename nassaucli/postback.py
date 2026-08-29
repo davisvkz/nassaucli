@@ -48,7 +48,7 @@ def form_state(html, *, path=""):
     if "__OSVSTATE" not in state:
         raise PostbackError(
             f"{path or 'a página'} não trouxe __OSVSTATE (sessão caiu?). "
-            "Rode `nassau login-cookie`."
+            "Rode `nassau login`."
         )
     return state
 

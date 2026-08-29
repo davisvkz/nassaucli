@@ -13,7 +13,15 @@ Reusa `disciplinas.listar(bruto=True)` para paginação/rebobinagem/dedup, e só
 aplica as regexes específicas de nota sobre `row["bruto"]`.
 
 Não há fonte de dados de FREQUÊNCIA em nenhuma tela mapeada — por isso não
-existe `frequencia.py`/`nassau frequencia`.
+existe `frequencia.py`/`nassau frequencia`. Confirmado de novo ao vivo: o
+texto "notas, faltas e acesso aos materiais" que aparece no card da home é só
+o copy do tour guiado (`data-intro` do introJs) — disparar o próprio postback
+do card (`…wtList_disciplinasAtual$ctl00$wt90`) devolve a home IDÊNTICA, sem
+nenhum dado de falta/frequência novo.
+
+Por padrão só o período "atual" da sessão é lido; `coletar(..., periodo=...)`
+troca a timeline da home (`wtDivTimeLine`) para outro período ANTES de listar
+— ver `disciplinas.trocar_periodo`/`disciplinas.periodos`.
 """
 
 import re
@@ -48,9 +56,17 @@ def parse_linha(bruto):
     }
 
 
-def coletar(portal, max_paginas=disciplinas.MAX_PAGINAS, pausa=disciplinas.PAUSA_PADRAO):
-    """Uma entrada por disciplina matriculada, com as notas já parseadas."""
-    linhas = disciplinas.listar(portal, max_paginas=max_paginas, pausa=pausa, bruto=True)
+def coletar(portal, max_paginas=disciplinas.MAX_PAGINAS, pausa=disciplinas.PAUSA_PADRAO,
+            periodo=None):
+    """Uma entrada por disciplina matriculada, com as notas já parseadas.
+
+    `periodo` (ex.: "2026.2"), se passado, troca a timeline da home pra esse
+    período ANTES de listar — ver `disciplinas.trocar_periodo`. Sem isso, só
+    o período "atual" da sessão é alcançável (a limitação original deste
+    módulo, ver docstring do arquivo)."""
+    html_inicial = disciplinas.trocar_periodo(portal, periodo) if periodo else None
+    linhas = disciplinas.listar(portal, max_paginas=max_paginas, pausa=pausa, bruto=True,
+                                 html=html_inicial)
     out = []
     for linha in linhas:
         info = parse_linha(linha.get("bruto") or "")

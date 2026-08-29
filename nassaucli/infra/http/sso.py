@@ -88,7 +88,7 @@ def establish(session) -> None:
             raise CredentialFormError(
                 "A sessão federada (ADFS) expirou. Faça login em "
                 "https://aluno.uninassau.edu.br/ no navegador e rode "
-                "`nassau login-cookie` de novo."
+                "`nassau login` de novo."
             )
         raise SSOError("ADFS não retornou SAMLResponse.")
 

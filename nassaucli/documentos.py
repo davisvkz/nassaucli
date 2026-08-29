@@ -1,4 +1,5 @@
-"""Declarações e histórico acadêmico (`/portalaluno/Relatorios.aspx`).
+"""Declarações e histórico acadêmico (`/portalaluno/Relatorios.aspx`) +
+comprovante de renovação por período (`/Aluno/ComprovanteRenovacao.aspx`).
 
 Todos os itens dessa tela são disparados por `__doPostBack` no form da
 própria página. Os ids reais (`wt59$wtMainContent$wt119` etc.) são gerados
@@ -6,14 +7,27 @@ pelo container OutSystems e mudam entre deploys — por isso **nenhum id entra
 neste módulo**: `CATALOGO` mapeia um slug estável para o RÓTULO exibido, e
 `postback.clicar` resolve o alvo lendo o HTML da página no momento da chamada
 (o mesmo mecanismo que `disciplinas.selecionar` usa para nomes de disciplina).
+
+O comprovante de renovação já era alcançável por `nassau menu abrir
+"Comprovante de Renovação"`, mas esse caminho dispara o postback às cegas, sem
+escolher o período — pega sempre o que já vier selecionado no `<select>`. As
+funções `periodos_comprovante`/`baixar_comprovante` abaixo resolvem o período
+explicitamente antes de clicar em "Baixar".
 """
 
+import re
 import time
 
 from nassaucli import media, postback
 from nassaucli.constants import HOST_ALUNO
 
 RELATORIOS_PATH = "/portalaluno/Relatorios.aspx"
+COMPROVANTE_PATH = "/Aluno/ComprovanteRenovacao.aspx"
+
+_SELECT_PERIODO = re.compile(
+    r'<select\b[^>]*name="([^"]*wtPeriodoLetivoSelect)"[^>]*>(.*?)</select>', re.S
+)
+_OPTION = re.compile(r'<option\b[^>]*value="([^"]*)"[^>]*>([^<]*)</option>', re.S)
 
 CATALOGO = {
     "historico": "Histórico Acadêmico",
@@ -107,3 +121,74 @@ def baixar_tudo(portal, saida, pausa=0.8):
         if i < len(slugs) - 1:
             time.sleep(pausa)
     return out
+
+
+def _html_comprovante(portal):
+    return portal.get(COMPROVANTE_PATH, host=HOST_ALUNO, timeout=90).text
+
+
+def _select_periodo(html):
+    m = _SELECT_PERIODO.search(html)
+    if not m:
+        raise DocumentoError(
+            'Seletor de período não encontrado em ComprovanteRenovacao.aspx '
+            "(a tela pode ter mudado)."
+        )
+    nome = m.group(1)
+    # placeholder "Selecione" (value __ossli_0) não é um período real.
+    opcoes = [v for v, _label in _OPTION.findall(m.group(2)) if not v.startswith("__ossli")]
+    return nome, opcoes
+
+
+def periodos_comprovante(portal, html=None):
+    """Períodos letivos com comprovante de renovação disponível."""
+    if html is None:
+        html = _html_comprovante(portal)
+    _nome, opcoes = _select_periodo(html)
+    return opcoes
+
+
+def baixar_comprovante(portal, periodo, saida):
+    """Baixa o comprovante de renovação de `periodo` (ex.: "20262"). Sem
+    `periodo`, usa o mais recente disponível."""
+    html = _html_comprovante(portal)
+    nome_select, opcoes = _select_periodo(html)
+    if not opcoes:
+        raise DocumentoNaoEncontrado("Nenhum período disponível para comprovante de renovação.")
+    if periodo is None:
+        periodo = opcoes[-1]
+    elif periodo not in opcoes:
+        raise DocumentoNaoEncontrado(
+            f"Período {periodo!r} não encontrado; disponíveis: {', '.join(opcoes)}."
+        )
+
+    candidatos = postback.encontrar(html, "Baixar")
+    if not candidatos:
+        raise DocumentoNaoEncontrado(
+            'Nenhum botão "Baixar" encontrado em ComprovanteRenovacao.aspx.'
+        )
+
+    state = postback.form_state(html, path=COMPROVANTE_PATH)
+    state[nome_select] = periodo
+    try:
+        resp = postback.submit(
+            portal, COMPROVANTE_PATH, state, candidatos[0], host=HOST_ALUNO, estado="completo",
+        )
+    except postback.PostbackError as exc:
+        raise DocumentoError(str(exc)) from exc
+
+    nome_base = f"comprovante-renovacao-{periodo}"
+    dest_path = f"{saida.rstrip('/')}/{nome_base}.pdf"
+    if media.is_download(resp):
+        info = media.save_response_as(resp, dest_path)
+    else:
+        url = media.url_de_redirect_js(resp.text)
+        if not url:
+            raise DocumentoError(
+                f"O postback do comprovante de {periodo} não devolveu um arquivo "
+                "nem um link para um."
+            )
+        info = media.download(url, dest_path, client=portal.client)
+    info["nome"] = nome_base + ".pdf"
+    info["periodo"] = periodo
+    return info

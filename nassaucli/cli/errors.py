@@ -21,16 +21,20 @@ from nassaucli.ava import AVAError
 from nassaucli.disciplinas import DisciplinaError
 from nassaucli.documentos import DocumentoError, DocumentoNaoEncontrado
 from nassaucli.errors import CliError, UnidadeNaoEncontrada
+from nassaucli.estagios import EstagioError, MaterialNaoEncontrado
 from nassaucli.infra.cookies.browser import CookieExtractionError
 from nassaucli.infra.http.client import AuthExpiredError, TransportError
 from nassaucli.infra.http.portal import NoSessionError
 from nassaucli.menu import AcaoNaoConfirmada, MenuError
+from nassaucli.pagamentos import AcaoNaoConfirmada as PagamentosAcaoNaoConfirmada
+from nassaucli.pagamentos import PagamentosError
 from nassaucli.screenparams import ParamError
 
 __all__ = [
     "CliError", "UnidadeNaoEncontrada", "Rule", "ErrorPolicy",
     "GENERIC", "NO_SESSION", "PORTAL", "SCREEN", "NOTAS", "DOC_LIST", "DOC_GET",
     "MENU_LISTAR", "MENU_ABRIR", "RAW", "AVA", "AVA_DOWNLOAD", "LOGIN", "WHOAMI",
+    "PAGAMENTOS_PIX", "ESTAGIOS",
 ]
 
 
@@ -79,6 +83,10 @@ DOC_GET = PORTAL.with_(Rule(DocumentoNaoEncontrado, 5), Rule(DocumentoError, 4))
 MENU_LISTAR = PORTAL.with_(Rule(MenuError, 4))
 # AcaoNaoConfirmada ⊂ MenuError -> idem, ordem importa.
 MENU_ABRIR = PORTAL.with_(Rule(AcaoNaoConfirmada, 2), Rule(MenuError, 5))
+# PagamentosAcaoNaoConfirmada ⊂ PagamentosError -> precisa vir ANTES na tupla.
+PAGAMENTOS_PIX = PORTAL.with_(Rule(PagamentosAcaoNaoConfirmada, 2), Rule(PagamentosError, 5))
+# MaterialNaoEncontrado ⊂ EstagioError -> precisa vir ANTES na tupla.
+ESTAGIOS = PORTAL.with_(Rule(MaterialNaoEncontrado, 5), Rule(EstagioError, 4))
 RAW = PORTAL
 
 # Divergência DELIBERADA: no grupo `ava`, AuthExpiredError é 3, não 4 — a

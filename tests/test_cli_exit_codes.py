@@ -8,7 +8,7 @@ from nassaucli import __version__
 from nassaucli.infra.http.client import AuthExpiredError
 
 NO_SESSION_MSG = (
-    "Nenhuma sessão ativa. Rode `nassau login-cookie` "
+    "Nenhuma sessão ativa. Rode `nassau login` "
     "(faça login em https://aluno.uninassau.edu.br/ no navegador antes)."
 )
 
@@ -63,7 +63,7 @@ def test_no_session_raw_get(run_cli):
 def test_whoami_sem_sessao(run_cli):
     r = run_cli(["whoami"])
     assert r.code == 3
-    assert r.stdout == _error_json("Sem sessão ativa. Rode `nassau login-cookie`.")
+    assert r.stdout == _error_json("Sem sessão ativa. Rode `nassau login`.")
 
 
 # --- as exceções fora da família "sem sessão" ---

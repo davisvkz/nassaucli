@@ -14,8 +14,10 @@ from nassaucli.commands import (
     auth_cmds,
     ava_cmds,
     doc_cmds,
+    estagios_cmds,
     menu_cmds,
     notas_cmds,
+    pagamentos_cmds,
     portal_cmds,
     raw_cmds,
 )
@@ -51,9 +53,9 @@ PAGINAS_LISTA = ArgSpec(
 
 AUTH_COMMANDS = (
     CommandSpec(
-        name="login-cookie",
+        name="login",
         help="Importa a sessão logada do navegador.",
-        handler=auth_cmds.cmd_login_cookie,
+        handler=auth_cmds.cmd_login,
         policy=policies.LOGIN,
         args=(
             ArgSpec(
@@ -158,6 +160,14 @@ NOTAS = CommandSpec(
     policy=policies.NOTAS,
     args=(
         ArgSpec("--disciplina", help="Filtra por nome (ou trecho), tolerante a acento/caixa."),
+        ArgSpec(
+            "--periodo",
+            help='Período letivo (ex.: "2026.2"), da timeline da home; padrão: o atual.',
+        ),
+        ArgSpec(
+            "--periodos", action="store_true",
+            help="Só lista os períodos disponíveis na timeline (ignora as demais flags).",
+        ),
         PAGINAS_DISCS,
         PAUSA_REQUESTS,
     ),
@@ -193,6 +203,25 @@ DOCUMENTOS = GroupSpec(
                 PAUSA_DOWNLOADS,
             ),
         ),
+        CommandSpec(
+            name="comprovante-periodos",
+            help="Períodos letivos com comprovante de renovação disponível.",
+            handler=doc_cmds.cmd_comprovante_periodos,
+            policy=policies.DOC_LIST,
+        ),
+        CommandSpec(
+            name="comprovante",
+            help="Baixa o comprovante de renovação de um período (padrão: o mais recente).",
+            handler=doc_cmds.cmd_comprovante,
+            policy=policies.DOC_GET,
+            args=(
+                ArgSpec("--periodo", help="Período letivo (ex.: 20262); padrão: o mais recente."),
+                ArgSpec(
+                    "--saida", default="./documentos",
+                    help="Pasta de saída (padrão: ./documentos).",
+                ),
+            ),
+        ),
     ),
 )
 
@@ -220,6 +249,75 @@ MENU = GroupSpec(
                 ArgSpec(
                     "--confirmar", action="store_true",
                     help="Exigido para itens que mudam algo de verdade no portal.",
+                ),
+            ),
+        ),
+    ),
+)
+
+
+# --- pagamentos (financeiro além da leitura simples de `nassau financeiro`) ---
+
+PAGAMENTOS = GroupSpec(
+    name="pagamentos",
+    help='Financeiro além da leitura ("nassau financeiro" já traz A pagar + Pagos).',
+    dest="pagamentos_action",
+    commands=(
+        CommandSpec(
+            name="listar",
+            help='Cobranças da aba "A pagar", numeradas (índice p/ `pagamentos pix`).',
+            handler=pagamentos_cmds.cmd_listar,
+            policy=policies.PORTAL,
+        ),
+        CommandSpec(
+            name="pix",
+            help="Código PIX copia-e-cola de uma cobrança (MUTANTE: gera uma cobrança real).",
+            handler=pagamentos_cmds.cmd_pix,
+            policy=policies.PAGAMENTOS_PIX,
+            args=(
+                ArgSpec(
+                    "indice",
+                    help='Índice da cobrança em "nassau financeiro --table" '
+                         "(1-based, aba A pagar).",
+                ),
+                ArgSpec(
+                    "--confirmar", action="store_true",
+                    help="Exigido: dispara a geração de uma cobrança PIX real no financeiro.",
+                ),
+            ),
+        ),
+    ),
+)
+
+
+# --- estágios (/Estagios/, módulo próprio fora de /Aluno/) ---
+
+ESTAGIOS = GroupSpec(
+    name="estagios",
+    help="Portal de estágios (processos e materiais de apoio).",
+    dest="estagios_action",
+    commands=(
+        CommandSpec(
+            name="listar",
+            help="Lista de processos de estágio (vazia é resultado normal).",
+            handler=estagios_cmds.cmd_listar,
+            policy=policies.ESTAGIOS,
+        ),
+        CommandSpec(
+            name="materiais",
+            help="Materiais de apoio disponíveis (guia, modelos de documentos, FAQ).",
+            handler=estagios_cmds.cmd_materiais,
+            policy=policies.ESTAGIOS,
+        ),
+        CommandSpec(
+            name="guia",
+            help='Baixa "Baixe o guia de estágio!" em PDF.',
+            handler=estagios_cmds.cmd_guia,
+            policy=policies.ESTAGIOS,
+            args=(
+                ArgSpec(
+                    "--saida", default="./estagios",
+                    help="Pasta de saída (padrão: ./estagios).",
                 ),
             ),
         ),
@@ -312,9 +410,42 @@ AVA = GroupSpec(
             policy=policies.AVA,
         ),
         CommandSpec(
-            name="calendario", help="Resumo do calendário.",
+            name="calendario",
+            help="Marcadores do calendário por dia (--de/--ate; padrão: mês corrente).",
             handler=ava_cmds.cmd_calendario, policy=policies.AVA,
-            args=(ArgSpec("--data", help="start_date (YYYY-MM-DD)."),),
+            args=(
+                ArgSpec("--de", help="start_date (YYYY-MM-DD); padrão: início do mês corrente."),
+                ArgSpec("--ate", help="end_date (YYYY-MM-DD); padrão: fim do mês corrente."),
+            ),
+        ),
+        CommandSpec(
+            name="avaliacoes",
+            help="Avaliações/provas (/calendar/assessments; --de/--ate, padrão: mês corrente).",
+            handler=ava_cmds.cmd_avaliacoes, policy=policies.AVA,
+            args=(
+                ArgSpec("--de", help="start_date (YYYY-MM-DD); padrão: início do mês corrente."),
+                ArgSpec("--ate", help="end_date (YYYY-MM-DD); padrão: fim do mês corrente."),
+            ),
+        ),
+        CommandSpec(
+            name="sofia",
+            help="Link de acesso ao plano de estudos Sofia (LTI).",
+            handler=ava_cmds.cmd_sofia, policy=policies.AVA,
+        ),
+        CommandSpec(
+            name="forum",
+            help="Sem uuid: lista tópicos do fórum. Com uuid: tópico + respostas.",
+            handler=ava_cmds.cmd_forum, policy=policies.AVA,
+            args=(
+                ArgSpec(
+                    "uuid", nargs="?",
+                    help="UUID do tópico a ver (de `ava forum`); omitido, lista os tópicos.",
+                ),
+                ArgSpec("--unidade", help="UUID da unidade (padrão: mural geral da disciplina)."),
+                ArgSpec("--busca", help="Filtro de texto no título/descrição."),
+                ArgSpec("--pagina", type=int, default=1, help="Página (padrão: 1)."),
+                ArgSpec("--limite", type=int, default=10, help="Itens por página (padrão: 10)."),
+            ),
         ),
         CommandSpec(
             name="tutoriais", help="Tutoriais.",
@@ -385,4 +516,4 @@ AVA = GroupSpec(
 )
 
 
-ROOT = AUTH_COMMANDS + _screen_nodes() + (NOTAS, DOCUMENTOS, MENU, RAW, AVA)
+ROOT = AUTH_COMMANDS + _screen_nodes() + (NOTAS, DOCUMENTOS, MENU, PAGAMENTOS, ESTAGIOS, RAW, AVA)

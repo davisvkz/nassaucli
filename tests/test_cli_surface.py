@@ -23,9 +23,9 @@ def test_cli_surface_matches_golden():
 def test_screen_commands_cover_every_endpoints_entry():
     raiz = [n for n, spec in endpoints.SCREENS.items() if not spec.get("group")]
     legado = [n for n, spec in endpoints.SCREENS.items() if spec.get("group") == "legado"]
-    assert len(raiz) == 17
+    assert len(raiz) == 19
     assert len(legado) == 6
-    assert len(raiz) + len(legado) == 23
+    assert len(raiz) + len(legado) == 25
 
 
 def _iter_leaf_paths(parser, prefix=()):
