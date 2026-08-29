@@ -23,6 +23,7 @@ from nassaucli.render import renderer_for
 class Container:
     args: object  # argparse.Namespace
     _portals: Dict[Tuple[Optional[str], str], Portal] = field(default_factory=dict)
+    _screen_param_cache: Dict[Optional[str], Dict[str, str]] = field(default_factory=dict)
 
     @classmethod
     def build(cls, args) -> "Container":
@@ -49,3 +50,11 @@ class Container:
         from nassaucli.transport import Client
 
         return Client(cookies=cookies, host=host)
+
+    @property
+    def screen_param_cache(self) -> Dict[Optional[str], Dict[str, str]]:
+        """Substitui `screenparams._cache` (global de módulo, nunca
+        invalidado, compartilhado entre contas). Escopado ao Container —
+        uma execução do CLI, um cache — mesma vida útil que o global tinha
+        na prática, agora explícita."""
+        return self._screen_param_cache

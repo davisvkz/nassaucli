@@ -25,7 +25,14 @@ def run_screen(name, ctx):
 
     if spec.get("resolver"):
         from nassaucli import screenparams
-        params = screenparams.resolver(spec["resolver"])(portal, args)
+        # screenparams não sabe de argparse.Namespace — monta o dict de
+        # overrides aqui (única camada que tem o direito de tocar `args`) a
+        # partir dos --<flag> declarados pra este screen em endpoints.SCREENS.
+        campos = [flag.replace("-", "_") for flag in spec.get("args", ())]
+        overrides = {c: getattr(args, c, None) for c in campos if getattr(args, c, None)}
+        params = screenparams.resolver(spec["resolver"])(
+            portal, overrides, cache=ctx.c.screen_param_cache
+        )
         path = path.format(**params)
 
     resp = portal.get(path, host=host)
