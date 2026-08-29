@@ -10,7 +10,7 @@ from nassaucli import ava_download
 from nassaucli import disciplinas as disc_mod
 from nassaucli import documentos as doc_mod
 from nassaucli import menu as menu_mod
-from nassaucli.transport import AuthExpiredError
+from nassaucli.infra.http.client import AuthExpiredError
 
 
 def _error_json(msg):

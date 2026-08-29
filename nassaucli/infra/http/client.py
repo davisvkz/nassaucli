@@ -7,9 +7,8 @@ senha.
 
 from typing import Dict, List, Optional
 
-from nassaucli import sso
 from nassaucli.constants import DEFAULT_HOST
-from nassaucli.infra.http import curl_session
+from nassaucli.infra.http import curl_session, sso
 
 LOGIN_MARKERS = ("/IdP/Login.aspx", "/LoginSelector.aspx")
 

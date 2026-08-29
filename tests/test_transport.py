@@ -4,8 +4,8 @@ o round-trip de cookies — usando um `curl_cffi.requests.Session` de verdade
 
 import pytest
 
-from nassaucli import sso
-from nassaucli.transport import AuthExpiredError, Client, TransportError
+from nassaucli.infra.http import sso
+from nassaucli.infra.http.client import AuthExpiredError, Client, TransportError
 
 
 class _Resp:

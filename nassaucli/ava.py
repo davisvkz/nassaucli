@@ -12,9 +12,9 @@ HTTP e seta os cookies `ubiqua-access-token`/`ubiqua-discipline`/`ubiqua-origin`
 import time
 
 from nassaucli import disciplinas as disc_mod
-from nassaucli import session as session_store
-from nassaucli import sso
-from nassaucli.transport import AuthExpiredError
+from nassaucli.infra.http import sso
+from nassaucli.infra.http.client import AuthExpiredError
+from nassaucli.infra.storage import session_store
 
 AVA_HOST = "serconnect.sereducacional.com"
 AVA_SSO_PATH = "/Aluno/AVASerConnectSSO.aspx"

@@ -14,8 +14,8 @@ seria abstração especulativa sem consumidor.
 from dataclasses import dataclass, field
 from typing import Dict, Optional, Tuple
 
-from nassaucli.auth import Portal
 from nassaucli.constants import DEFAULT_HOST
+from nassaucli.infra.http.portal import Portal
 from nassaucli.render import renderer_for
 
 
@@ -47,7 +47,7 @@ class Container:
         `auth_cmds._probe` — usada para validar cookies ainda não salvos
         (login-cookie/whoami), por isso não passa por `.portal()` (que exige
         uma sessão já persistida)."""
-        from nassaucli.transport import Client
+        from nassaucli.infra.http.client import Client
 
         return Client(cookies=cookies, host=host)
 

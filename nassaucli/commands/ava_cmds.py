@@ -12,8 +12,8 @@ import time
 from nassaucli import ava as ava_mod
 from nassaucli import ava_download
 from nassaucli import disciplinas as disc_mod
-from nassaucli import session as session_store
 from nassaucli.errors import CliError
+from nassaucli.infra.storage import session_store
 from nassaucli.output import emit
 
 

@@ -1,5 +1,6 @@
 """Comportamentos reais (e algumas esquisitices deliberadas) de
-`nassaucli.session`, isolados de `~/.config` real por `isolated_config`."""
+`nassaucli.infra.storage.session_store`, isolados de `~/.config` real por
+`isolated_config`."""
 
 import json
 import os
@@ -7,7 +8,7 @@ import stat
 
 import pytest
 
-from nassaucli import session
+from nassaucli.infra.storage import session_store as session
 
 
 def test_config_dir_uses_xdg_config_home(isolated_config):

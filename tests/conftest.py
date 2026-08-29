@@ -199,8 +199,9 @@ def fake_client_factory():
 
 
 class _FakeClientHolder:
-    """Um `FakeClient` construído sob demanda pelo `nassaucli.auth.Client`
-    monkeypatchado; guarda o último cliente construído para inspeção."""
+    """Um `FakeClient` construído sob demanda pelo
+    `nassaucli.infra.http.portal.Client` monkeypatchado; guarda o último
+    cliente construído para inspeção."""
 
     def __init__(self, **kwargs):
         self.kwargs = kwargs
@@ -247,7 +248,7 @@ def portal_servindo(monkeypatch):
     Substitui as três cópias de `_FakePortal` que existiam em
     test_notas/test_documentos/test_menu — o `Portal` real *é* o protocolo.
     """
-    from nassaucli.auth import Portal
+    from nassaucli.infra.http.portal import Portal
 
     def _build(html, *, transcript=None):
         monkeypatch.setenv("NASSAUCLI_COOKIE", "ASPXAUTH=fake")
@@ -293,15 +294,15 @@ def run_cli(capsys):
 def exploding_handler(monkeypatch):
     """Faz um comando simples (`nassau accounts`) explodir com a exceção dada.
 
-    Único ponto que sabe como o dispatch alcança `session.list_accounts` —
-    após a refatoração para o registry/Container, só este fixture muda.
+    Único ponto que sabe como o dispatch alcança `session_store.list_accounts`
+    — após a refatoração para o registry/Container, só este fixture muda.
     """
 
     def _install(exc):
         def boom(*a, **k):
             raise exc
 
-        monkeypatch.setattr("nassaucli.session.list_accounts", boom)
+        monkeypatch.setattr("nassaucli.infra.storage.session_store.list_accounts", boom)
 
     return _install
 

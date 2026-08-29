@@ -17,15 +17,15 @@ parte em `main()` antes mesmo de consultar a policy do comando.
 from dataclasses import dataclass
 from typing import Tuple, Type
 
-from nassaucli.auth import NoSessionError
 from nassaucli.ava import AVAError
-from nassaucli.browser_cookies import CookieExtractionError
 from nassaucli.disciplinas import DisciplinaError
 from nassaucli.documentos import DocumentoError, DocumentoNaoEncontrado
 from nassaucli.errors import CliError, UnidadeNaoEncontrada
+from nassaucli.infra.cookies.browser import CookieExtractionError
+from nassaucli.infra.http.client import AuthExpiredError, TransportError
+from nassaucli.infra.http.portal import NoSessionError
 from nassaucli.menu import AcaoNaoConfirmada, MenuError
 from nassaucli.screenparams import ParamError
-from nassaucli.transport import AuthExpiredError, TransportError
 
 __all__ = [
     "CliError", "UnidadeNaoEncontrada", "Rule", "ErrorPolicy",

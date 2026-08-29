@@ -5,8 +5,9 @@ passo 12 da migração)."""
 
 import pytest
 
-from nassaucli import ava, sso
+from nassaucli import ava
 from nassaucli import disciplinas as disc_mod
+from nassaucli.infra.http import sso
 from tests.conftest import FakeSession
 
 

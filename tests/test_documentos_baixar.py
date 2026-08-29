@@ -61,7 +61,7 @@ def test_baixar_follows_js_redirect_when_response_is_not_a_download(tmp_path, lo
         html_redirect,
         pdf_final,
     ]
-    from nassaucli.auth import Portal
+    from nassaucli.infra.http.portal import Portal
 
     portal = Portal()
     info = doc_mod.baixar(portal, "historico", str(tmp_path))

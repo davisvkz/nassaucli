@@ -5,7 +5,7 @@ notas_cmds/raw_cmds/auth_cmds."""
 
 import json
 
-from nassaucli.browser_cookies import CookieExtractionError
+from nassaucli.infra.cookies.browser import CookieExtractionError
 
 HOME_TEXTO = "<title>Home</title><p>Bem-vindo</p>"
 
@@ -150,7 +150,7 @@ def test_raw_screenservice_happy_path(run_cli, logged_in):
 
 
 def test_accounts_use_happy_path(run_cli):
-    from nassaucli import session
+    from nassaucli.infra.storage import session_store as session
 
     session.save_session("alice", [])
     r = run_cli(["accounts", "use", "alice"])
@@ -159,7 +159,7 @@ def test_accounts_use_happy_path(run_cli):
 
 
 def test_logout_happy_path(run_cli):
-    from nassaucli import session
+    from nassaucli.infra.storage import session_store as session
 
     session.save_session("alice", [])
     r = run_cli(["logout", "--account", "alice"])

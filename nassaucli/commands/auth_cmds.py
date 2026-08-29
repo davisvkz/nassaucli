@@ -2,12 +2,12 @@
 
 import sys
 
-from nassaucli import session
-from nassaucli.browser_cookies import extract
 from nassaucli.constants import DEFAULT_HOST
 from nassaucli.errors import CliError
+from nassaucli.infra.cookies.browser import extract
+from nassaucli.infra.http.client import AuthExpiredError
+from nassaucli.infra.storage import session_store as session
 from nassaucli.output import emit
-from nassaucli.transport import AuthExpiredError
 
 # Endpoint autenticado usado para validar/estabelecer a sessão (dispara o SSO).
 VALIDATE_PATH = "/IdPRouter/SelectCourse.aspx"

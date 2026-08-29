@@ -5,7 +5,7 @@ durante a refatoração."""
 import json
 
 from nassaucli import __version__
-from nassaucli.transport import AuthExpiredError
+from nassaucli.infra.http.client import AuthExpiredError
 
 NO_SESSION_MSG = (
     "Nenhuma sessão ativa. Rode `nassau login-cookie` "

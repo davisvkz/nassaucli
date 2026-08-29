@@ -2,9 +2,9 @@
 
 from typing import Optional
 
-from nassaucli import session
 from nassaucli.constants import DEFAULT_HOST
 from nassaucli.infra.http.client import Client
+from nassaucli.infra.storage import session_store as session
 
 
 class NoSessionError(RuntimeError):
