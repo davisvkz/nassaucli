@@ -40,10 +40,66 @@ flag global `--account`, ou `NASSAUCLI_COOKIE="a=b; c=d"` no ambiente.
 
 ### Comandos de área
 
-`perfil`, `notas`, `frequencia`, `disciplinas`, `financeiro`, `horario`,
-`documentos`, `historico`. Cada um chama o screenservice OutSystems
-correspondente. Os que ainda não foram mapeados na descoberta explicam como
-acessá-los via `raw`.
+Cada um busca a tela real do portal (GET) e extrai o conteúdo em JSON:
+
+`home`, `perfil`, `grade`, `horario`, `financeiro`, `biblioteca`, `renovacao`,
+`disciplinas`, `atividades`, `duvidas`, `dados-financeiros`, `preferencias`,
+`bibvirtual`, `dispensa`, `edicao-matricula`, `valores`, `segunda-chamada`.
+
+`valores` e `segunda-chamada` descobrem sozinhos os parâmetros do aluno
+(curso/período/coligada) lendo a home — nada fica hardcoded; use
+`--curso-edicao`/`--periodo`/`--coligada` para sobrescrever se precisar.
+
+`bibvirtual` redireciona para um middleware externo (SSO); a CLI reporta o
+host de destino em vez de tentar extrair conteúdo de terceiro.
+
+Portal antigo, sob `/portalaluno/` (outro módulo OutSystems, com seus
+próprios ids): `nassau legado home|relatorios|aquisicoes|recomendacao|reserva|cadastro`.
+
+### `nassau notas`
+
+Não existe tela dedicada de notas no portal (testado: o router de telas
+`LinkFromCoexistence?Page=` só aceita `SEGUNDACHAMADA`). As notas vêm dos
+cards de disciplina da própria home — por isso só existe o que o card mostra
+(avaliação e média da turma; **não há frequência em nenhuma tela mapeada**).
+
+```bash
+nassau notas --table
+nassau notas --disciplina "banco de dados"   # filtro tolerante a acento/caixa
+```
+
+### `nassau documentos` — declarações e histórico
+
+`/portalaluno/Relatorios.aspx` ("Declarações e históricos" no menu) gera PDFs
+por postback. A CLI resolve o alvo pelo **texto do link**, nunca por id — os
+ids do OutSystems mudam a cada deploy.
+
+```bash
+nassau documentos listar --table          # o que está disponível agora
+nassau documentos baixar historico --saida ./documentos
+nassau documentos baixar --tudo --saida ./documentos --pausa 0.8
+```
+
+Slugs: `historico`, `vinculo`, `regularidade`, `ingresso-ead`, `vinculo-ead`,
+`vinculo-ead-polo`, `aprovacao-ead`, `carga-horaria`, `responsavel-financeiro`.
+Também aceita o texto exato do link em vez do slug.
+
+### `nassau menu` — itens só acessíveis por postback
+
+Meus documentos, Certificados e diplomas, Comprovante de Renovação, Portal de
+estágios/Formando, Acompanhar Chamados, Notificações — e as ações que MUDAM
+algo de verdade no portal (Mudança de Curso/Turma/Turno, Transferências, Abrir
+Chamado), que só disparam com `--confirmar`:
+
+```bash
+nassau menu listar --table
+nassau menu abrir "Meus documentos" --saida ./menu
+nassau menu abrir "Abrir Chamado" --confirmar   # sem --confirmar: erro, nada é disparado
+```
+
+Alguns itens (ex.: o sino de notificações) são widgets AJAX puros do
+OutSystems e não navegam com um submit comum — a CLI relata a falha em vez
+de fingir sucesso; use `nassau raw post` para esses.
 
 ### Raw (sempre disponível)
 
@@ -67,16 +123,63 @@ nassau ava conteudo --unidade <uuid>   # vídeos + SCORM de uma unidade
 nassau ava progresso | professores | calendario --data 2026-08-01 | tutoriais | weblinks
 nassau ava raw /units/<uuid>     # GET cru na API de conteúdo
 
-# baixar (vídeos em MP4 + arquivos/ebooks)
+# baixar (vídeos em MP4 + arquivos/ebooks + aulas SCORM interativas)
 nassau ava baixar --unidade <uuid> --saida ./aulas
 nassau ava baixar --tudo --tipo todos --quality max --saida ./aulas
-#   --tipo video|arquivo|todos   --quality max|1080p|720p|480p|360p|240p
+#   --tipo video|arquivo|scorm|todos   --quality max|1080p|720p|480p|360p|240p
 ```
 
 Organiza em `./aulas/<disciplina>/<unidade>/…` (arquivos da disciplina em
 `_material/`) e **pula o que já foi baixado**. Vídeos vêm do player
 Sambatech/Spalla resolvidos para MP4 assinado; arquivos vêm de URLs S3
 assinadas. Se algum vídeo usar HLS, cai para `ffmpeg` (se instalado).
+
+SCORM (`unit["scorm"]`, aulas interativas tipo Articulate/iSpring) é
+**espelhado** para `<unidade>/<nome do scorm>/` — é um pacote de site estático
+(HTML/CSS/JS/fontes/mídia), não um arquivo único, então não há
+`imsmanifest.xml` acessível pra listar tudo de uma vez: a CLI baixa os pontos
+de entrada conhecidos e segue toda referência relativa encontrada até esgotar.
+Abra `abrir.html` dentro da pasta no navegador para rodar offline (já vem
+reapontado pro mirror local, com o shim de tracking do SCORM em modo no-op).
+
+"Webaulas" — gravações de aula ao vivo (`content_type == "PAGES"`) — também são
+baixadas junto com `--tipo video`/`todos`, em `<disciplina>/_webaulas/` (ou
+`<unidade>/` quando ligadas a uma unidade específica). É uma página com um
+link no corpo; quando aponta pra uma gravação Spalla, baixa normal como
+videoaula; quando é só o convite da reunião (Teams/Zoom, sem gravação ainda),
+a CLI reporta `"link externo, baixe manualmente: <url>"` em vez de tentar
+baixar algo que não existe.
+
+### Todas as disciplinas do semestre
+
+O AVA só expõe **uma** disciplina por vez (a que a sessão considera "atual").
+Não há endpoint de listagem na API do AVA — a lista real vive no portal
+(`/Aluno/MeuCursoHome.aspx`), e a troca é feita ali por um postback no botão
+"Sala de Aula Virtual" de cada disciplina.
+
+```bash
+nassau ava disciplinas --table   # lista as disciplinas matriculadas no semestre
+nassau ava trocar "Banco de Dados"   # troca a disciplina "atual" do AVA
+#   (a troca só dura dentro do mesmo processo — ver nota abaixo)
+
+# baixa TODAS as disciplinas, trocando a atual a cada uma
+nassau ava baixar --todas-disciplinas --saida ./aulas
+nassau ava baixar --todas-disciplinas --disciplina "Redes" --disciplina "Banco"
+#   --disciplina NOME é repetível e filtra por nome (senão, baixa todas)
+```
+
+Disciplinas cuja "DATA DE INÍCIO" ainda não chegou aparecem na lista mas não
+têm sala aberta ainda; `--todas-disciplinas` reporta essa disciplina como
+`"status": "erro"` no resumo (isolado — as demais continuam normalmente).
+
+`--pausa` (padrão 0.8s) controla o intervalo entre trocas de disciplina e
+entre páginas da listagem — mantém o ritmo educado pedido nas Notas abaixo.
+
+> A seleção de disciplina não é persistida pelo servidor entre chamadas: ela
+> só sobrevive enquanto o mesmo processo do `nassau` estiver rodando. Por
+> isso `ava trocar` sozinho é útil para depuração, mas `ava baixar
+> --todas-disciplinas` é quem realmente aproveita a troca (troca e baixa na
+> mesma execução).
 
 ## Notas
 
@@ -85,3 +188,18 @@ assinadas. Se algum vídeo usar HLS, cai para `ffmpeg` (se instalado).
 - A descriptografia de cookies no Linux depende da keyring do desktop; se ela
   estiver bloqueada, use `--cookie-header -`.
 - Sessão expira → a CLI detecta e pede novo `login-cookie`.
+- Ids de widget do OutSystems (`wt59$...`, `wt100$wt21$wtMenu$...`) mudam a
+  cada deploy — por isso `documentos`/`menu` nunca hardcodam um id: resolvem
+  o alvo pelo texto do link no HTML lido na hora. Se um rótulo mudar no
+  portal, `nassau documentos listar` mostra `"disponivel": false`.
+
+## Desenvolvimento
+
+```bash
+uv pip install -e '.[dev]'
+uvx ruff check nassaucli tests
+uvx --with-editable . pytest -q tests/
+```
+
+Os testes rodam offline sobre fixtures HTML reais capturadas do portal
+(`tests/fixtures/`, já sanitizadas de dados pessoais) — não fazem request.

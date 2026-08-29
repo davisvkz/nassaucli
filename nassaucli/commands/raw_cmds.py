@@ -5,7 +5,6 @@ import sys
 import uuid
 
 from nassaucli.auth import NoSessionError, get_client
-from nassaucli.constants import DEFAULT_HOST, HOST_SEREDUC
 from nassaucli.output import emit, error
 from nassaucli.transport import AuthExpiredError, TransportError
 

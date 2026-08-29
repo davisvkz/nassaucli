@@ -1,14 +1,34 @@
-"""Mapa de screens do Portal do Aluno (OutSystems Traditional Web, módulo `Aluno`).
+"""Mapa de screens do Portal do Aluno (OutSystems Traditional Web).
 
-Descoberto navegando o portal com a sessão do usuário. Cada screen é uma página
-`.aspx` sob `/Aluno/` no host `aluno.uninassau.edu.br`. `strategy` indica como
-`extract.py` deve transformar o HTML em JSON. Este módulo é isolado de propósito:
-quando o portal muda, só ele precisa de ajuste.
+Descoberto navegando o portal com a sessão do usuário. `strategy` indica como
+`extract.py` deve transformar o HTML em JSON. Este módulo é isolado de
+propósito: quando o portal muda, só ele precisa de ajuste.
+
+Cada entrada é `{path, strategy, help, ...}`. Campos opcionais:
+
+- `host`      — host do request (padrão: `HOST_ALUNO`).
+- `group`     — `None` (comando na raiz) ou o nome de um grupo em `GRUPOS`
+                (hoje só `"legado"`, para o portal antigo `/portalaluno/`).
+                A chave do dict precisa ser globalmente única em `SCREENS`;
+                quando dois grupos têm uma tela de mesmo nome de exibição
+                (ex.: "home"), a chave do dict usa o prefixo `"<grupo>."` e
+                `cmd` guarda o nome curto exibido em `nassau <grupo> <cmd>`.
+- `cmd`       — nome do subcomando exibido (padrão: a própria chave).
+- `resolver`  — nome de uma função em `screenparams.RESOLVERS` que resolve
+                placeholders `{...}` no `path` (ex.: `{curso_edicao}`).
+- `args`      — flags `--<flag>` que sobrescrevem os placeholders resolvidos.
+- `externo`   — `True` quando a tela redireciona para fora do host do portal
+                (ex.: middleware de biblioteca); nesse caso `portal_cmds`
+                relata o host externo em vez de tentar extrair conteúdo dele.
 """
 
 from nassaucli.constants import HOST_ALUNO
 
-# nome-do-comando -> {path, strategy, host, help}
+GRUPOS = {
+    "legado": "Portal antigo (/portalaluno/): relatórios, biblioteca, cadastro.",
+}
+
+# chave-no-dict -> {path, strategy, host, cmd, group, help, ...}
 SCREENS = {
     "home": {
         "path": "/aluno/IDP_ROUTE_LOGIN_ALUNO3.aspx",
@@ -44,6 +64,108 @@ SCREENS = {
         "path": "/Aluno/TelaRenovacao.aspx?Inclusao=True",
         "strategy": "auto",
         "help": "Renovação de matrícula.",
+    },
+    # --- telas novas (portal atual) ---
+    "disciplinas": {
+        "path": "/Aluno/MeuCursoHome.aspx",
+        "strategy": "auto",
+        "help": "Disciplinas do semestre (a mesma tela usada por `ava disciplinas`).",
+    },
+    "atividades": {
+        "path": "/Aluno/AtividadesComplementaresListagem.aspx",
+        "strategy": "auto",
+        "help": "Atividades complementares.",
+    },
+    "duvidas": {
+        "path": "/Aluno/DuvidasFrequentes.aspx",
+        "strategy": "text",
+        "help": "Dúvidas frequentes.",
+    },
+    "dados-financeiros": {
+        "path": "/Aluno/MeusDados.aspx?InicialStep=1",
+        "strategy": "fields",
+        "help": "Aba financeira dos dados cadastrais.",
+    },
+    "preferencias": {
+        "path": "/Aluno/MeusDados.aspx?InicialStep=2",
+        "strategy": "fields",
+        "help": "Aba de preferências dos dados cadastrais.",
+    },
+    "bibvirtual": {
+        "path": "/Aluno/BibliotecaVirtual.aspx",
+        "strategy": "text",
+        "externo": True,
+        "help": "Biblioteca virtual (redireciona via SSO para um middleware externo).",
+    },
+    "dispensa": {
+        "path": "/DispensaDeDisciplinasAluno/Solicitacao.aspx",
+        "strategy": "auto",
+        "help": "Formulário de dispensa de disciplinas (leitura; não envia nada).",
+    },
+    "edicao-matricula": {
+        "path": "/edicaomatriculaautosservico/edicaomatricula.aspx",
+        "strategy": "auto",
+        "help": "Tela de inclusão/exclusão de disciplinas (leitura; não envia nada).",
+    },
+    "valores": {
+        "path": "/ConsultaValordeDisciplina/ConsultaValorDisciplina.aspx"
+                "?CursoEdicao={curso_edicao}&PeriodoLetivo={periodo}&CodColigada={coligada}",
+        "strategy": "tables",
+        "resolver": "contexto_curso",
+        "args": ["curso-edicao", "periodo", "coligada"],
+        "help": "Consulta de valor por disciplina (parâmetros descobertos na home).",
+    },
+    "segunda-chamada": {
+        "path": "/idprouter/LinkFromCoexistence.aspx?CODCOLIGADA={coligada}"
+                "&IDHABILITACAOFILIAL={idhabilitacaofilial}&IDPERLET={idperlet}"
+                "&Page=SEGUNDACHAMADA",
+        "strategy": "auto",
+        "resolver": "contexto_curso",
+        "args": ["coligada", "idhabilitacaofilial", "idperlet"],
+        "help": "Tela de segunda chamada (parâmetros descobertos na home).",
+    },
+    # --- portal legado (/portalaluno/) ---
+    "legado.home": {
+        "cmd": "home",
+        "group": "legado",
+        "path": "/portalaluno/HomePage.aspx",
+        "strategy": "text",
+        "help": "Painel inicial do portal antigo.",
+    },
+    "legado.relatorios": {
+        "cmd": "relatorios",
+        "group": "legado",
+        "path": "/portalaluno/Relatorios.aspx",
+        "strategy": "text",
+        "help": "Declarações e histórico acadêmico (use `nassau documentos` para baixar).",
+    },
+    "legado.aquisicoes": {
+        "cmd": "aquisicoes",
+        "group": "legado",
+        "path": "/portalaluno/AquisicoesRecentes.aspx",
+        "strategy": "auto",
+        "help": "Aquisições recentes da biblioteca.",
+    },
+    "legado.recomendacao": {
+        "cmd": "recomendacao",
+        "group": "legado",
+        "path": "/portalaluno/RecomendacaoProfessor.aspx",
+        "strategy": "auto",
+        "help": "Recomendações de livros do professor.",
+    },
+    "legado.reserva": {
+        "cmd": "reserva",
+        "group": "legado",
+        "path": "/portalaluno/ReservaRenovacao.aspx",
+        "strategy": "auto",
+        "help": "Reservas e renovações de livros.",
+    },
+    "legado.cadastro": {
+        "cmd": "cadastro",
+        "group": "legado",
+        "path": "/portalaluno/AtualizaCadastro.aspx",
+        "strategy": "fields",
+        "help": "Atualização de cadastro (leitura; não envia nada).",
     },
 }
 

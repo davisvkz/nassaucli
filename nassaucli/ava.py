@@ -11,6 +11,7 @@ HTTP e seta os cookies `ubiqua-access-token`/`ubiqua-discipline`/`ubiqua-origin`
 
 import time
 
+from nassaucli import disciplinas as disc_mod
 from nassaucli import session as session_store
 from nassaucli import sso
 from nassaucli.transport import AuthExpiredError
@@ -18,6 +19,7 @@ from nassaucli.transport import AuthExpiredError
 AVA_HOST = "serconnect.sereducacional.com"
 AVA_SSO_PATH = "/Aluno/AVASerConnectSSO.aspx"
 CONTENT_BASE = f"https://{AVA_HOST}/api/resources/student/content"
+SCORM_PLAY_PATH = "/api/resources/scorms/play/{uuid}"
 
 
 class AVAError(RuntimeError):
@@ -31,11 +33,18 @@ class AVA:
         self.portal = portal
         self.account = account
         self._primed = False
+        self.primes = 0  # nº de re-primes efetivos; usado p/ detectar deriva de sessão
 
     # --- sessão ---
 
     def prime(self, force=False):
-        """Garante os cookies `ubiqua-*` do Ser Connect na sessão viva."""
+        """Garante os cookies `ubiqua-*` do Ser Connect na sessão viva.
+
+        Isto SEMPRE refaz o replay SAML (`sso.establish`) e devolve a
+        disciplina "padrão" da sessão — se uma disciplina diferente foi
+        selecionada via `trocar_disciplina()`, chamar `prime(force=True)`
+        depois DESFAZ essa seleção. Ver `trocar_disciplina`.
+        """
         if self._primed and not force:
             return
         s = self.portal.client._session
@@ -49,7 +58,48 @@ class AVA:
         s.get(f"https://{self.portal.client._host}{AVA_SSO_PATH}", timeout=60,
               allow_redirects=True)
         self._primed = True
+        self.primes += 1
         self._persist()
+
+    def trocar_disciplina(self, nome, pausa=disc_mod.PAUSA_PADRAO):
+        """Troca a disciplina "atual" do AVA para `nome`, via postback no portal.
+
+        Confirmado por teste manual: quando a disciplina já começou, o
+        postback do botão "Sala de Aula Virtual" segue o redirect inteiro e
+        já deixa os cookies `ubiqua-*` prontos — por isso aqui NÃO se chama
+        `prime()` de novo (isso refaria o SSO e voltaria para a disciplina
+        "padrão" da sessão). Quando a disciplina ainda não começou, o
+        postback não navega a lugar nenhum e nada muda.
+
+        Levanta `AVAError` se a troca não confirmar (disciplina não iniciada,
+        ou o AVA abriu outra) — nunca deixa a chamada seguir "na dúvida".
+        """
+        try:
+            antes = self.discipline(light=True) or {}
+        except AVAError:
+            antes = {}
+
+        sel = disc_mod.selecionar(self.portal, nome, pausa=pausa)
+        if not sel["navegou_para_ava"]:
+            raise AVAError(
+                f"'{nome}': o portal não abriu a Sala de Aula Virtual "
+                "(a disciplina provavelmente ainda não começou)."
+            )
+
+        self._primed = True  # o postback já fez o SSO; não repetir via prime()
+        depois = self.discipline(light=True) or {}
+
+        if disc_mod.combina(depois.get("name"), nome):
+            return {"selecao": sel, "anterior": antes, "atual": depois}
+        if antes.get("uuid") and depois.get("uuid") == antes.get("uuid"):
+            raise AVAError(
+                f"A troca para '{nome}' não surtiu efeito: o AVA continua em "
+                f"'{antes.get('name')}'."
+            )
+        raise AVAError(
+            f"Esperava '{nome}' mas o AVA abriu '{depois.get('name')}'. "
+            "Abortando para não baixar conteúdo trocado."
+        )
 
     def _persist(self):
         if self.account and self.account != "env":
@@ -105,6 +155,11 @@ class AVA:
     def file(self, uuid):
         return self._result(f"/files/{uuid}")
 
+    def page(self, uuid):
+        """Uma "webaula": `{"name", "body" (HTML com um link, geralmente
+        Spalla), "visible", "start_date", "end_date"}`."""
+        return self._result(f"/pages/{uuid}")
+
     def progress(self):
         return self._result("/discipline/progress")
 
@@ -119,6 +174,24 @@ class AVA:
 
     def weblinks(self):
         return self._result("/weblinks/")
+
+    def scorm_launcher_html(self, scorm_uuid, timeout=60):
+        """GET a página de lançamento de um pacote SCORM (`unit["scorm"]["uuid"]`).
+
+        Fora de `CONTENT_BASE`/`api_get`: é um path diferente
+        (`/api/resources/scorms/play/{uuid}`) que devolve HTML, não JSON — o
+        wrapper com o shim `window.API` (SCORM 1.2/2004) cujo `<iframe>`
+        aponta para o pacote real em `/api/scorms/{package_uuid}/play/...`.
+        """
+        self.prime()
+        s = self.portal.client._session
+        url = f"https://{AVA_HOST}{SCORM_PLAY_PATH.format(uuid=scorm_uuid)}"
+        r = s.get(url, params={"source": "library"}, headers={
+            "Referer": f"https://{AVA_HOST}/home",
+        }, timeout=timeout)
+        if r.status_code != 200:
+            raise AVAError(f"SCORM launcher HTTP {r.status_code} para {scorm_uuid}")
+        return r.text
 
     def raw(self, path):
         if not path.startswith("/"):
@@ -154,14 +227,18 @@ def iter_units(discipline):
 
 
 def iter_leaves(discipline):
-    """Folhas de conteúdo (FILES/WEBLESSONS) achatadas, com a unidade pai."""
+    """Folhas de conteúdo (FILES/WEBLESSONS/PAGES) achatadas, com a unidade pai.
+
+    `PAGES` são "webaulas" — uma página com um link (geralmente pra gravação
+    Spalla de uma aula ao vivo) em `page["body"]` (HTML); ver `AVA.page()`.
+    """
     out = []
 
     def walk(node, unit=None):
         if isinstance(node, dict):
             ct = node.get("content_type")
             cur_unit = node if ct == "UNITS" else unit
-            if ct in ("FILES", "WEBLESSONS"):
+            if ct in ("FILES", "WEBLESSONS", "PAGES"):
                 out.append({
                     "type": ct,
                     "uuid": node.get("uuid"),

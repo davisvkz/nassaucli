@@ -19,6 +19,11 @@ def _clean(s: str) -> str:
     return _WS.sub(" ", _html.unescape(_TAG.sub("", s))).strip()
 
 
+# Alias público: `_clean` também é usado fora deste módulo (ex.: `postback.py`,
+# para limpar o texto visível de um <a> antes de casar com um rótulo).
+clean_text = _clean
+
+
 def page_title(html: str):
     m = re.search(r"<title>\s*(.*?)\s*</title>", html, re.S)
     return _clean(m.group(1)) if m else None

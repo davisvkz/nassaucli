@@ -1,0 +1,109 @@
+"""Declarações e histórico acadêmico (`/portalaluno/Relatorios.aspx`).
+
+Todos os itens dessa tela são disparados por `__doPostBack` no form da
+própria página. Os ids reais (`wt59$wtMainContent$wt119` etc.) são gerados
+pelo container OutSystems e mudam entre deploys — por isso **nenhum id entra
+neste módulo**: `CATALOGO` mapeia um slug estável para o RÓTULO exibido, e
+`postback.clicar` resolve o alvo lendo o HTML da página no momento da chamada
+(o mesmo mecanismo que `disciplinas.selecionar` usa para nomes de disciplina).
+"""
+
+import time
+
+from nassaucli import media, postback
+from nassaucli.constants import HOST_ALUNO
+
+RELATORIOS_PATH = "/portalaluno/Relatorios.aspx"
+
+CATALOGO = {
+    "historico": "Histórico Acadêmico",
+    "vinculo": "Gerar Declaração de Vínculo",
+    "regularidade": "Gerar Declaração de Regularidade do Curso",
+    "ingresso-ead": "Gerar Declaração de Forma de Ingresso EAD",
+    "vinculo-ead": "Gerar Declaração de Vínculo EAD",
+    "vinculo-ead-polo": "Gerar Declaração de Vínculo EAD com polo",
+    "aprovacao-ead": "Declaração do Sistema de Aprovação EAD",
+    "carga-horaria": "Gerar Declaração Carga Horária Cumprida",
+    "responsavel-financeiro": "Gerar Declaração Responsável Financeiro",
+}
+
+
+class DocumentoError(RuntimeError):
+    pass
+
+
+class DocumentoNaoEncontrado(DocumentoError):
+    """Nem o slug do catálogo nem o texto dado casaram com um link real da
+    página — distinto de outras falhas (rede, sessão) para exit code."""
+
+
+def _html_atual(portal):
+    return portal.get(RELATORIOS_PATH, host=HOST_ALUNO, timeout=90).text
+
+
+def listar(portal):
+    """O catálogo cruzado com o que a página REALMENTE tem agora.
+
+    `disponivel: False` sinaliza drift (o rótulo sumiu de `Relatorios.aspx`,
+    provavelmente porque o portal mudou o texto do link)."""
+    html = _html_atual(portal)
+    rotulos_vivos = {t["texto"] for t in postback.targets(html)}
+    return [
+        {"slug": slug, "rotulo": rotulo, "disponivel": rotulo in rotulos_vivos}
+        for slug, rotulo in CATALOGO.items()
+    ]
+
+
+def _resolver_rotulo(chave):
+    return CATALOGO.get(chave, chave)
+
+
+def baixar(portal, chave, saida):
+    """Dispara o postback de `chave` (slug do CATALOGO ou o texto do link) e
+    salva o resultado em `saida`."""
+    rotulo = _resolver_rotulo(chave)
+    html = _html_atual(portal)
+    try:
+        resultado = postback.clicar(portal, RELATORIOS_PATH, html, rotulo,
+                                    host=HOST_ALUNO, mutante=False)
+    except postback.PostbackError as exc:
+        if "Nenhum link encontrado" in str(exc):
+            raise DocumentoNaoEncontrado(str(exc)) from exc
+        raise DocumentoError(str(exc)) from exc
+
+    resp = resultado["resp"]
+    # Nome ESTÁVEL por slug/rótulo, não o nome que o servidor sugere: cada
+    # geração de declaração vem com um nome aleatório diferente, o que
+    # quebraria o "pula se já existir" (`media._gravar`) a cada chamada.
+    nome_base = media.safe_name(chave if chave in CATALOGO else rotulo)
+    dest_path = f"{saida.rstrip('/')}/{nome_base}.pdf"
+
+    if media.is_download(resp):
+        info = media.save_response_as(resp, dest_path)
+    else:
+        url = media.url_de_redirect_js(resp.text)
+        if not url:
+            raise DocumentoError(
+                f"{rotulo!r}: o postback não devolveu um arquivo nem um link para um "
+                "(pode ser que a declaração exija dados que este aluno não tem)."
+            )
+        info = media.download(url, dest_path, client=portal.client)
+    info["nome"] = nome_base + ".pdf"
+
+    info["slug"] = chave if chave in CATALOGO else None
+    info["rotulo"] = rotulo
+    return info
+
+
+def baixar_tudo(portal, saida, pausa=0.8):
+    out = []
+    slugs = list(CATALOGO)
+    for i, slug in enumerate(slugs):
+        try:
+            out.append({**baixar(portal, slug, saida), "status": "ok"})
+        except DocumentoError as exc:
+            out.append({"slug": slug, "rotulo": CATALOGO[slug], "status": "erro",
+                        "erro": str(exc)})
+        if i < len(slugs) - 1:
+            time.sleep(pausa)
+    return out

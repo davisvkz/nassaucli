@@ -83,7 +83,8 @@ def establish(session) -> None:
     saml_response = _field(body, "SAMLResponse")
     if not saml_response:
         # Sem SAMLResponse: ADFS mostrou tela de credenciais (cookie expirado).
-        if re.search(r'type=[\'"]password[\'"]', body) or "userNameInput" in body or "/adfs/ls" in str(r2.url):
+        if (re.search(r'type=[\'"]password[\'"]', body) or "userNameInput" in body
+                or "/adfs/ls" in str(r2.url)):
             raise CredentialFormError(
                 "A sessão federada (ADFS) expirou. Faça login em "
                 "https://aluno.uninassau.edu.br/ no navegador e rode "
