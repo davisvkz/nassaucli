@@ -17,11 +17,15 @@ def _add_common(p) -> None:
 
 
 def _set_defaults(p, spec) -> None:
+    # `_spec` vai em TODO nó (mesmo sem handler próprio, ex.: `accounts
+    # list`/`use`) — é como main() acha a ErrorPolicy do comando que de fato
+    # rodou. Não aparece em `_actions` (é `set_defaults`, não `add_argument`),
+    # então não afeta o golden da superfície da CLI.
     defaults = dict(spec.defaults)
+    defaults["_spec"] = spec
     if spec.handler is not None:
         defaults["func"] = spec.handler
-    if defaults:
-        p.set_defaults(**defaults)
+    p.set_defaults(**defaults)
 
 
 def _add_command(sub, spec: CommandSpec):

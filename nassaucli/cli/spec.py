@@ -9,6 +9,8 @@ byte-idêntico ao que era construído à mão em `cli.py` antes desta refatoraç
 from dataclasses import dataclass, field
 from typing import Any, Callable, Mapping, Optional, Tuple
 
+from nassaucli.cli.errors import GENERIC, ErrorPolicy
+
 # Sentinela: distingue "não passar este kwarg pro add_argument" de
 # "passar default=None explicitamente" (ex.: --cookie-header precisa de
 # default=None DE VERDADE; a maioria dos outros flags não passa `default=`
@@ -55,6 +57,7 @@ class CommandSpec:
     args: Tuple[ArgSpec, ...] = ()
     common: bool = True
     defaults: Mapping[str, Any] = field(default_factory=dict)
+    policy: ErrorPolicy = GENERIC
 
 
 @dataclass(frozen=True)
@@ -69,3 +72,23 @@ class GroupSpec:
     handler: Optional[Callable] = None
     defaults: Mapping[str, Any] = field(default_factory=dict)
     commands: Tuple[CommandSpec, ...] = ()
+    policy: ErrorPolicy = GENERIC
+
+
+@dataclass(frozen=True)
+class Result:
+    """O que um handler "novo estilo" pode devolver em vez de um `int`.
+
+    `emit=False` existe para o caso de `ava baixar --todas-disciplinas`:
+    hoje emite o payload de sucesso e AINDA ASSIM devolve o código 4 quando
+    alguma disciplina falha isoladamente — dois sinais independentes que um
+    `int` sozinho não carrega.
+    """
+
+    payload: Any = None
+    code: int = 0
+    emit: bool = True
+
+    @classmethod
+    def of(cls, value: Any) -> "Result":
+        return value if isinstance(value, cls) else cls(value)

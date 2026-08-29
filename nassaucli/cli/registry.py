@@ -8,6 +8,7 @@ daquele grupo (hoje só "legado", entre "segunda-chamada" e "notas").
 """
 
 from nassaucli import endpoints
+from nassaucli.cli import errors as policies
 from nassaucli.cli.spec import ArgSpec, CommandSpec, GroupSpec
 from nassaucli.commands import (
     auth_cmds,
@@ -53,6 +54,7 @@ AUTH_COMMANDS = (
         name="login-cookie",
         help="Importa a sessão logada do navegador.",
         handler=auth_cmds.cmd_login_cookie,
+        policy=policies.LOGIN,
         args=(
             ArgSpec(
                 "--browser", default="chromium",
@@ -73,6 +75,7 @@ AUTH_COMMANDS = (
         name="whoami",
         help="Mostra a sessão ativa e valida a autenticação.",
         handler=auth_cmds.cmd_whoami,
+        policy=policies.WHOAMI,
     ),
     CommandSpec(
         name="logout",
@@ -115,6 +118,7 @@ def _screen_command_spec(key, spec):
         help=spec.get("help", cmd),
         handler=portal_cmds.make(key),
         args=tuple(args),
+        policy=policies.SCREEN,
     )
 
 
@@ -151,6 +155,7 @@ NOTAS = CommandSpec(
     name="notas",
     help="Notas por disciplina (avaliações e média da turma).",
     handler=notas_cmds.cmd_notas,
+    policy=policies.NOTAS,
     args=(
         ArgSpec("--disciplina", help="Filtra por nome (ou trecho), tolerante a acento/caixa."),
         PAGINAS_DISCS,
@@ -169,10 +174,12 @@ DOCUMENTOS = GroupSpec(
         CommandSpec(
             name="listar", help="Lista os documentos disponíveis agora.",
             handler=doc_cmds.cmd_listar,
+            policy=policies.DOC_LIST,
         ),
         CommandSpec(
             name="baixar", help="Baixa um documento (ou --tudo).",
             handler=doc_cmds.cmd_baixar,
+            policy=policies.DOC_GET,
             args=(
                 ArgSpec("chave", nargs="?", help="Slug do catálogo ou o texto do link."),
                 ArgSpec(
@@ -200,11 +207,13 @@ MENU = GroupSpec(
         CommandSpec(
             name="listar", help="Lista os itens do menu disponíveis agora.",
             handler=menu_cmds.cmd_listar,
+            policy=policies.MENU_LISTAR,
         ),
         CommandSpec(
             name="abrir",
             help='Abre um item do menu pelo rótulo (ex.: "Meus documentos").',
             handler=menu_cmds.cmd_abrir,
+            policy=policies.MENU_ABRIR,
             args=(
                 ArgSpec("rotulo", help="Rótulo do item, como aparece em `nassau menu listar`."),
                 ArgSpec("--saida", default="./menu", help="Pasta de saída se vier um arquivo."),
@@ -227,6 +236,7 @@ RAW = GroupSpec(
     commands=(
         CommandSpec(
             name="get", help="GET em um path.", handler=raw_cmds.cmd_raw_get,
+            policy=policies.RAW,
             args=(
                 ArgSpec("path"),
                 ArgSpec(
@@ -237,6 +247,7 @@ RAW = GroupSpec(
         ),
         CommandSpec(
             name="post", help="POST JSON em um path.", handler=raw_cmds.cmd_raw_post,
+            policy=policies.RAW,
             args=(
                 ArgSpec("path"),
                 ArgSpec("--host", default=DEFAULT_HOST, help=f"Host (padrão: {DEFAULT_HOST})."),
@@ -246,6 +257,7 @@ RAW = GroupSpec(
         CommandSpec(
             name="screenservice", help="Chama um screenservice OutSystems.",
             handler=raw_cmds.cmd_raw_screenservice,
+            policy=policies.RAW,
             args=(
                 ArgSpec("ref", help="<Module>/<Block>/<Action>"),
                 ArgSpec("--host", default=HOST_SEREDUC, help=f"Host (padrão: {HOST_SEREDUC})."),
@@ -270,51 +282,65 @@ AVA = GroupSpec(
         CommandSpec(
             name="login", help="Autentica no AVA e mostra a disciplina atual.",
             handler=ava_cmds.cmd_login,
+            policy=policies.AVA,
         ),
         CommandSpec(
             name="disciplina", help="Disciplina atual (árvore de conteúdo).",
             handler=ava_cmds.cmd_disciplina,
+            policy=policies.AVA,
             args=(ArgSpec("--light", action="store_true", help="Versão enxuta (sem a árvore)."),),
         ),
         CommandSpec(
             name="unidades", help="Lista as unidades da disciplina atual.",
             handler=ava_cmds.cmd_unidades,
+            policy=policies.AVA,
         ),
         CommandSpec(
             name="conteudo",
             help="Lista conteúdos (vídeos/arquivos); --unidade p/ detalhe.",
             handler=ava_cmds.cmd_conteudo,
+            policy=policies.AVA,
             args=(ArgSpec("--unidade", help="UUID da unidade para listar vídeos/SCORM."),),
         ),
         CommandSpec(
-            name="progresso", help="Progresso na disciplina.", handler=ava_cmds.cmd_progresso,
+            name="progresso", help="Progresso na disciplina.",
+            handler=ava_cmds.cmd_progresso, policy=policies.AVA,
         ),
         CommandSpec(
             name="professores", help="Professores/mediadores da disciplina.",
             handler=ava_cmds.cmd_professores,
+            policy=policies.AVA,
         ),
         CommandSpec(
-            name="calendario", help="Resumo do calendário.", handler=ava_cmds.cmd_calendario,
+            name="calendario", help="Resumo do calendário.",
+            handler=ava_cmds.cmd_calendario, policy=policies.AVA,
             args=(ArgSpec("--data", help="start_date (YYYY-MM-DD)."),),
         ),
-        CommandSpec(name="tutoriais", help="Tutoriais.", handler=ava_cmds.cmd_tutoriais),
         CommandSpec(
-            name="weblinks", help="Weblinks da disciplina.", handler=ava_cmds.cmd_weblinks,
+            name="tutoriais", help="Tutoriais.",
+            handler=ava_cmds.cmd_tutoriais, policy=policies.AVA,
+        ),
+        CommandSpec(
+            name="weblinks", help="Weblinks da disciplina.",
+            handler=ava_cmds.cmd_weblinks, policy=policies.AVA,
         ),
         CommandSpec(
             name="raw", help="GET cru em um path da API de conteúdo do AVA.",
             handler=ava_cmds.cmd_raw,
+            policy=policies.AVA,
             args=(ArgSpec("path", help="ex.: /discipline  ou  /units/<uuid>"),),
         ),
         CommandSpec(
             name="disciplinas",
             help="Lista as disciplinas matriculadas no semestre (via portal).",
             handler=ava_cmds.cmd_disciplinas,
+            policy=policies.AVA,
             args=(PAGINAS_LISTA, PAUSA_REQUESTS),
         ),
         CommandSpec(
             name="trocar", help="Troca a disciplina atual do AVA pelo nome.",
             handler=ava_cmds.cmd_trocar,
+            policy=policies.AVA,
             args=(
                 ArgSpec(
                     "nome",
@@ -327,6 +353,7 @@ AVA = GroupSpec(
             name="baixar",
             help="Baixa vídeos (MP4) e arquivos (PDF/ebook) para uma pasta.",
             handler=ava_cmds.cmd_baixar,
+            policy=policies.AVA_DOWNLOAD,
             args=(
                 ArgSpec("--unidade", help="UUID da unidade a baixar."),
                 ArgSpec(
