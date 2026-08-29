@@ -119,11 +119,13 @@ class FakeSession:
         if self.raise_on is not None:
             exc, self.raise_on = self.raise_on, None
             raise exc
-        if self.transcript:
-            return self.transcript.pop(0)
         for pattern, resp in self.routes.items():
             if pattern in url:
+                if isinstance(resp, list):
+                    return resp.pop(0) if resp else resp[-1]
                 return resp
+        if self.transcript:
+            return self.transcript.pop(0)
         raise AssertionError(f"FakeSession: rota não mapeada: {method} {url}")
 
     def get(self, url, **kw):
@@ -144,6 +146,7 @@ class FakeClient:
         self._host = host
         self._session = FakeSession(cookies=cookies, routes=routes, transcript=transcript)
         self.calls = []
+        self.account = None  # alguns colaboradores (screenparams) leem isto
         self._raise_on_get = raise_on_get
         self._cookies_out = cookies_out if cookies_out is not None else (cookies or [])
 

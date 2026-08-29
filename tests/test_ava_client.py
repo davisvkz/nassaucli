@@ -1,0 +1,172 @@
+"""`ava.AVA`: `api_get` (retry com re-prime), `has_ava_cookie`,
+`trocar_disciplina` — usando um `Portal`-símile mínimo com `client._session`
+falsificado (o mesmo escape hatch que o código de produção usa)."""
+
+import pytest
+
+from nassaucli import ava, sso
+from nassaucli import disciplinas as disc_mod
+from tests.conftest import FakeSession
+
+
+class _FakeAvaClient:
+    """Só o suficiente de `transport.Client` para os testes de AVA: `_host`
+    e `_session` públicos (o próprio código de produção já alcança eles)."""
+
+    def __init__(self, session, host=ava.AVA_HOST):
+        self._host = host
+        self._session = session
+
+    def get_cookies(self):
+        return []
+
+
+class _FakePortal:
+    def __init__(self, session):
+        self.account = None
+        self.client = _FakeAvaClient(session)
+
+
+@pytest.fixture(autouse=True)
+def _no_real_sso(monkeypatch):
+    monkeypatch.setattr(sso, "establish", lambda s: None)
+
+
+def test_has_ava_cookie_true_when_ubiqua_present():
+    session = FakeSession(cookies=[{"name": "ubiqua-access-token", "value": "x"}])
+    a = ava.AVA(_FakePortal(session))
+    assert a.has_ava_cookie() is True
+
+
+def test_has_ava_cookie_false_when_absent():
+    session = FakeSession(cookies=[{"name": "other", "value": "x"}])
+    a = ava.AVA(_FakePortal(session))
+    assert a.has_ava_cookie() is False
+
+
+_SSO_URL = f"https://{ava.AVA_HOST}{ava.AVA_SSO_PATH}"
+
+
+def test_api_get_returns_result_on_first_ok(monkeypatch):
+    session = FakeSession(
+        routes={
+            _SSO_URL: _Resp("ok"),
+            ava.CONTENT_BASE + "/discipline": _Resp('{"status":"OK","result":{"a":1}}'),
+        }
+    )
+    a = ava.AVA(_FakePortal(session))
+    assert a.discipline() == {"a": 1}
+    assert a.primes == 1  # um prime só, no primeiro attempt
+
+
+def test_api_get_retries_and_reprimes_on_non_ok_json(monkeypatch):
+    """A 1ª resposta não é OK -> re-prime (attempt>0) -> 2ª resposta OK."""
+    session = FakeSession(
+        routes={
+            _SSO_URL: _Resp("ok"),
+            ava.CONTENT_BASE + "/discipline": [
+                _Resp('{"status":"FAIL"}'),
+                _Resp('{"status":"OK","result":{"a":1}}'),
+            ],
+        }
+    )
+    a = ava.AVA(_FakePortal(session))
+    monkeypatch.setattr(ava.time, "sleep", lambda s: None)
+    assert a.discipline() == {"a": 1}
+    assert a.primes == 2  # um prime por attempt: 2 attempts
+
+
+def test_api_get_raises_avaerror_after_exhausting_retries(monkeypatch):
+    session = FakeSession(
+        routes={
+            _SSO_URL: _Resp("ok"),
+            ava.CONTENT_BASE + "/discipline": [_Resp('{"status":"FAIL"}')] * 4,
+        }
+    )
+    a = ava.AVA(_FakePortal(session))
+    monkeypatch.setattr(ava.time, "sleep", lambda s: None)
+    with pytest.raises(ava.AVAError):
+        a.discipline()
+
+
+def test_api_get_treats_non_json_body_as_failure_and_retries(monkeypatch):
+    session = FakeSession(
+        routes={
+            _SSO_URL: _Resp("ok"),
+            ava.CONTENT_BASE + "/discipline": [
+                _Resp("<html>login</html>"),
+                _Resp('{"status":"OK","result":{}}'),
+            ],
+        }
+    )
+    a = ava.AVA(_FakePortal(session))
+    monkeypatch.setattr(ava.time, "sleep", lambda s: None)
+    assert a.discipline() == {}
+
+
+def test_prime_sets_primed_and_persists_cookies_once(monkeypatch):
+    session = FakeSession(routes={f"https://{ava.AVA_HOST}{ava.AVA_SSO_PATH}": _Resp("ok")})
+    a = ava.AVA(_FakePortal(session), account="alice")
+    persisted = []
+    monkeypatch.setattr(
+        "nassaucli.ava.session_store.update_cookies", lambda acc, cookies: persisted.append(acc)
+    )
+    a.prime()
+    assert a._primed is True
+    assert a.primes == 1
+    assert persisted == ["alice"]
+    a.prime()  # já primed, force=False -> no-op
+    assert a.primes == 1
+
+
+def test_trocar_disciplina_raises_when_portal_did_not_navigate_to_ava(monkeypatch):
+    a = ava.AVA(_FakePortal(FakeSession()))
+    monkeypatch.setattr(a, "discipline", lambda light=False: {})
+    monkeypatch.setattr(
+        disc_mod,
+        "selecionar",
+        lambda portal, nome, pausa=0: {"linha": {}, "http": 200, "url_final": "",
+                                        "navegou_para_ava": False},
+    )
+    with pytest.raises(ava.AVAError):
+        a.trocar_disciplina("Banco de Dados", pausa=0)
+
+
+def test_trocar_disciplina_raises_when_ava_opened_a_different_discipline(monkeypatch):
+    a = ava.AVA(_FakePortal(FakeSession()))
+    respostas = iter([{}, {"uuid": "outra", "name": "Outra Disciplina"}])
+    monkeypatch.setattr(a, "discipline", lambda light=False: next(respostas))
+    monkeypatch.setattr(
+        disc_mod,
+        "selecionar",
+        lambda portal, nome, pausa=0: {"linha": {}, "http": 200, "url_final": "x",
+                                        "navegou_para_ava": True},
+    )
+    with pytest.raises(ava.AVAError):
+        a.trocar_disciplina("Banco de Dados", pausa=0)
+
+
+def test_trocar_disciplina_succeeds_when_name_matches(monkeypatch):
+    a = ava.AVA(_FakePortal(FakeSession()))
+    respostas = iter([{}, {"uuid": "u1", "name": "Banco de Dados"}])
+    monkeypatch.setattr(a, "discipline", lambda light=False: next(respostas))
+    monkeypatch.setattr(
+        disc_mod,
+        "selecionar",
+        lambda portal, nome, pausa=0: {"linha": {}, "http": 200, "url_final": "x",
+                                        "navegou_para_ava": True},
+    )
+    r = a.trocar_disciplina("Banco de Dados", pausa=0)
+    assert r["atual"]["name"] == "Banco de Dados"
+    assert a._primed is True  # marca como primed sem chamar prime() de novo
+
+
+class _Resp:
+    def __init__(self, text, status_code=200):
+        self.text = text
+        self.status_code = status_code
+
+    def json(self):
+        import json as _json
+
+        return _json.loads(self.text)
