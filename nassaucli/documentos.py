@@ -13,6 +13,27 @@ O comprovante de renovação já era alcançável por `nassau menu abrir
 escolher o período — pega sempre o que já vier selecionado no `<select>`. As
 funções `periodos_comprovante`/`baixar_comprovante` abaixo resolvem o período
 explicitamente antes de clicar em "Baixar".
+
+ATENÇÃO — achado investigando por que `documentos listar`/`baixar` param de
+autenticar: nesta conta (matrícula 2026.2), o portal LEGADO
+(`/portalaluno/*`, incluindo `Relatorios.aspx`) parece estar fora do alcance
+do SSO automático (`infra/http/sso.establish`). Tentei duas entradas
+diferentes do fluxo SAML — `OriginalURL=SelectCourse.aspx` (o padrão) e
+`OriginalURL=IdPRouter` (achado num `Location` de `/portalaluno/Login.aspx`)
+— e as duas, seguidas hop a hop até o POST final no ACS, sempre terminam
+levando para o portal NOVO (`/aluno/IDP_ROUTE_LOGIN_ALUNO3.aspx`), nunca para
+`/portalaluno/`. A home do portal novo (`MeuCursoHome.aspx`) não tem NENHUMA
+referência a `portalaluno` no HTML/JS (busca pelo termo inteiro: zero
+ocorrências) — não é um link escondido que `postback.py` deveria estar
+resolvendo, é a ausência total de um caminho de navegação. Hipótese mais
+provável: `/portalaluno/` é vestigial de um SIS anterior à federação ADFS, e
+esta conta nunca teve vínculo com ele — não é sessão expirada, é a conta não
+tendo pra onde o SSO a roteie. Reautenticar no navegador não resolve (o
+navegador cairia no mesmo redirect). Isso não invalida o módulo — se alguma
+conta AINDA tiver vínculo legado, o mecanismo de postback aqui continua
+correto — só documenta que `documentos listar`/`baixar`/`baixar_tudo` podem
+falhar com `AuthExpiredError` mesmo com a sessão do portal novo saudável, e
+que isso não é bug da CLI.
 """
 
 import re

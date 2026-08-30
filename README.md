@@ -114,6 +114,13 @@ Slugs: `historico`, `vinculo`, `regularidade`, `ingresso-ead`, `vinculo-ead`,
 `vinculo-ead-polo`, `aprovacao-ead`, `carga-horaria`, `responsavel-financeiro`.
 Também aceita o texto exato do link em vez do slug.
 
+> **Contas sem vínculo com o portal legado**: `documentos`/`legado` dependem
+> do app `/portalaluno/*`, que fica fora do alcance do SSO automático pra
+> contas sem vínculo com esse sistema mais antigo (visto numa matrícula
+> 2026.2) — o erro reportado é `AuthExpiredError`, igual ao de sessão vencida,
+> mas re-logar no navegador não resolve. Ver docstring de
+> `nassaucli/documentos.py`.
+
 Comprovante de renovação por período (`/Aluno/ComprovanteRenovacao.aspx`,
 diferente de `documentos baixar`/`menu abrir` porque deixa escolher o período
 em vez de pegar cego o que já vier selecionado):
