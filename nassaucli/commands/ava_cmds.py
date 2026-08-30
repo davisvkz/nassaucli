@@ -9,14 +9,12 @@ específicos de cada subcomando.
 import enum
 import sys
 import time
-from datetime import date, timedelta
 from typing import List, Optional
 
 import typer
 
 from nassaucli import ava as ava_mod
-from nassaucli import ava_download
-from nassaucli import disciplinas as disc_mod
+from nassaucli import ava_disciplina, ava_download, ava_tree
 from nassaucli.cli import errors as policies
 from nassaucli.cli.params import Account, Table
 from nassaucli.cli.runtime import NassauCommand, OrderedGroup, Result, policy
@@ -35,14 +33,6 @@ class Tipo(str, enum.Enum):
     arquivo = "arquivo"
     scorm = "scorm"
     todos = "todos"
-
-
-def _mes_corrente():
-    """(início, fim) do mês corrente, como fallback quando --de/--ate faltam."""
-    hoje = date.today()
-    inicio = hoje.replace(day=1)
-    fim = date(hoje.year + (hoje.month == 12), (hoje.month % 12) + 1, 1) - timedelta(days=1)
-    return inicio.isoformat(), fim.isoformat()
 
 
 def register(app: typer.Typer) -> None:
@@ -95,7 +85,7 @@ def register(app: typer.Typer) -> None:
     @policy(policies.AVA)
     def unidades(ctx: typer.Context, account: Account = None, table: Table = False):
         disc = _ava(ctx).discipline()
-        return ava_mod.iter_units(disc)
+        return ava_tree.iter_units(disc)
 
     @ava_app.command(
         "conteudo", cls=NassauCommand,
@@ -116,7 +106,7 @@ def register(app: typer.Typer) -> None:
             return {"unidade": unit.get("name"), "videos": unit.get("videos", []),
                     "scorm": unit.get("scorm")}
         disc = ava.discipline()
-        return ava_mod.iter_leaves(disc)
+        return ava_tree.iter_leaves(disc)
 
     @ava_app.command("progresso", cls=NassauCommand, help="Progresso na disciplina.")
     @policy(policies.AVA)
@@ -161,9 +151,7 @@ def register(app: typer.Typer) -> None:
         account: Account = None,
         table: Table = False,
     ):
-        if not de or not ate:
-            de_default, ate_default = _mes_corrente()
-            de, ate = de or de_default, ate or ate_default
+        de, ate = ava_tree.resolver_intervalo(de, ate)
         return _ava(ctx).calendar(de, ate)
 
     @ava_app.command(
@@ -184,9 +172,7 @@ def register(app: typer.Typer) -> None:
     ):
         """`/calendar/assessments` — avaliações/provas da disciplina (ver docstring
         de `ava.calendar_events`: `/calendar/summary` só traz marcadores, não isto)."""
-        if not de or not ate:
-            de_default, ate_default = _mes_corrente()
-            de, ate = de or de_default, ate or ate_default
+        de, ate = ava_tree.resolver_intervalo(de, ate)
         return _ava(ctx).calendar_events("assessments", de, ate)
 
     @ava_app.command(
@@ -229,9 +215,7 @@ def register(app: typer.Typer) -> None:
     ):
         ava = _ava(ctx)
         if uuid:
-            topico = ava.thread(uuid)
-            respostas = ava.thread_replies(uuid)
-            return {"topico": topico, "respostas": respostas}
+            return ava.thread_com_respostas(uuid)
         return ava.threads(
             unit_uuid=unidade or "general", search=busca or "", page=pagina, limit=limite,
         )
@@ -285,18 +269,10 @@ def register(app: typer.Typer) -> None:
     ):
         """Lista as disciplinas matriculadas no semestre (via MeuCursoHome.aspx)."""
         ava = _ava(ctx)
-        linhas = disc_mod.listar(ava.portal, max_paginas=paginas, pausa=pausa)
+        linhas = ava_disciplina.listar_disciplinas(ava.portal, max_paginas=paginas, pausa=pausa)
         if not linhas:
             raise CliError("Nenhuma disciplina encontrada em MeuCursoHome.aspx.", 4)
-        atual = {}
-        try:
-            atual = ava.discipline(light=True) or {}
-        except ava_mod.AVAError:
-            pass
-        for l in linhas:
-            l["atual"] = disc_mod.combina(l["nome"], atual.get("name") or "")
-            l["iniciada"] = None  # só sabemos de fato ao tentar trocar
-        return linhas
+        return ava_disciplina.decorar_atual(linhas, ava)
 
     @ava_app.command("trocar", cls=NassauCommand, help="Troca a disciplina atual do AVA pelo nome.")
     @policy(policies.AVA)
@@ -366,15 +342,13 @@ def register(app: typer.Typer) -> None:
 
 def _baixar_todas(ctx, *, disciplina, paginas, pausa, tipo, saida, quality) -> Result:
     ava = _ava(ctx)
-    linhas = disc_mod.listar(ava.portal, max_paginas=paginas, pausa=pausa)
+    linhas = ava_disciplina.listar_disciplinas(ava.portal, max_paginas=paginas, pausa=pausa)
     if not linhas:
         raise CliError("Nenhuma disciplina encontrada em MeuCursoHome.aspx.", 4)
 
-    nomes = [l["nome"] for l in linhas]
-    if disciplina:
-        nomes = [n for n in nomes if any(disc_mod.combina(n, p) for p in disciplina)]
-        if not nomes:
-            raise CliError("Nenhuma disciplina casou com --disciplina.", 2)
+    nomes = ava_disciplina.nomes_que_combinam(linhas, disciplina)
+    if disciplina and not nomes:
+        raise CliError("Nenhuma disciplina casou com --disciplina.", 2)
 
     resumo, falhas, uuids_vistos = [], 0, {}
     for i, nome in enumerate(nomes, 1):

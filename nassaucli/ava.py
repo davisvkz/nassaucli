@@ -376,6 +376,12 @@ class AVA:
         """Respostas do tópico, já aninhadas (`reply["replies"]` = sub-respostas)."""
         return self._result(f"/threads/{uuid}/replies")
 
+    def thread_com_respostas(self, uuid):
+        """`thread(uuid)` + `thread_replies(uuid)` compostos — o que `ava
+        forum <uuid>` mostra; junta as duas chamadas num só payload em vez
+        de deixar essa composição pro comando montar."""
+        return {"topico": self.thread(uuid), "respostas": self.thread_replies(uuid)}
+
     def scorm_launcher_html(self, scorm_uuid, timeout=60):
         """GET a página de lançamento de um pacote SCORM (`unit["scorm"]["uuid"]`).
 

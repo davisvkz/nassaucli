@@ -67,6 +67,41 @@ def trocar_disciplina(ava, nome, pausa=disc_mod.PAUSA_PADRAO):
     )
 
 
+def listar_disciplinas(portal, *, max_paginas, pausa):
+    """`disciplinas.listar` do portal — usado tanto por `ava disciplinas`
+    quanto por `ava baixar --todas-disciplinas`; exposto aqui em vez dos
+    comandos importarem `disciplinas.py` (scraping do portal) por conta
+    própria, o mesmo motivo de `trocar_disciplina` morar aqui."""
+    return disc_mod.listar(portal, max_paginas=max_paginas, pausa=pausa)
+
+
+def decorar_atual(linhas, ava):
+    """Marca em cada linha de `listar_disciplinas` se é a disciplina "atual"
+    do AVA agora (usado por `ava disciplinas`); `AVAError` vira "não sei
+    dizer" (`atual: False` em todo mundo), não uma falha do comando."""
+    from nassaucli.ava import AVAError
+
+    atual = {}
+    try:
+        atual = ava.discipline(light=True) or {}
+    except AVAError:
+        pass
+    for linha in linhas:
+        linha["atual"] = disc_mod.combina(linha["nome"], atual.get("name") or "")
+        linha["iniciada"] = None  # só sabemos de fato ao tentar trocar
+    return linhas
+
+
+def nomes_que_combinam(linhas, padroes):
+    """Nomes de `linhas` (de `listar_disciplinas`), filtrados por `padroes`
+    (tolerante a acento/caixa via `textmatch`, ver `disc_mod.combina`) —
+    `padroes` vazio/`None` devolve todos."""
+    nomes = [linha["nome"] for linha in linhas]
+    if not padroes:
+        return nomes
+    return [n for n in nomes if any(disc_mod.combina(n, p) for p in padroes)]
+
+
 def guardar_disciplina(ava, esperado_uuid, marca):
     """Aborta se a sessão re-primou (drift) e a disciplina mudou no meio do
     download. `AVA.api_get` re-prima sozinho quando um request falha, e um

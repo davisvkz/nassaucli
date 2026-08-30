@@ -9,6 +9,25 @@ módulo — só faltava o arquivo próprio.
 from datetime import date, timedelta
 
 
+def mes_corrente():
+    """(início, fim) do mês corrente, como ISO — fallback quando `--de`/
+    `--ate` faltam (`ava calendario`/`ava avaliacoes`)."""
+    hoje = date.today()
+    inicio = hoje.replace(day=1)
+    fim = date(hoje.year + (hoje.month == 12), (hoje.month % 12) + 1, 1) - timedelta(days=1)
+    return inicio.isoformat(), fim.isoformat()
+
+
+def resolver_intervalo(de, ate):
+    """`(de, ate)` com qualquer lado ausente preenchido pelo mês corrente —
+    o merge que `ava calendario`/`ava avaliacoes` faziam cada um por conta
+    própria, byte a byte igual."""
+    if de and ate:
+        return de, ate
+    de_default, ate_default = mes_corrente()
+    return de or de_default, ate or ate_default
+
+
 def _month_ranges(start_date, end_date):
     """Fatia [start_date, end_date] (strings "YYYY-MM-DD") em pedaços de até
     um mês corrido — `/calendar/bookings` rejeita faixas maiores com
