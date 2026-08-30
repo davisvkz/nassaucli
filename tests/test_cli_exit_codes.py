@@ -129,7 +129,9 @@ def test_usage_error_bogus_command(run_cli):
     r = run_cli(["bogus"], expect_systemexit=True)
     assert r.sysexit == 2
     assert r.stdout == ""
-    assert "usage: nassau" in r.stderr
+    # "Usage:" (maiúsculo) é o click/typer por baixo desde a migração pra
+    # typer; era "usage:" (minúsculo) no argparse — só a formatação mudou.
+    assert "usage: nassau" in r.stderr.lower()
 
 
 def test_usage_error_ava_sem_subcomando(run_cli):

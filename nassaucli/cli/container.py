@@ -1,6 +1,10 @@
 """Composition root: constrói e memoiza os colaboradores que os handlers
-precisam, para que `get_client(args.account)` não precise ser chamado (e
-`table=args.table` não precise ser passado) em cada handler manualmente.
+precisam, para que `get_client(account)` não precise ser chamado (e
+`table=...` não precise ser passado) em cada handler manualmente.
+
+Recebe `account`/`table` diretos (não mais um `argparse.Namespace`) — desde
+a migração para `typer`, é `NassauCommand.invoke` (em `cli/runtime.py`) quem
+lê os dois flags já parseados e constrói isto uma vez por comando.
 
 Escopo deste passo: só o que os handlers de hoje realmente usam —
 `.portal()` (substitui `auth.get_client`) e `.build_client()` (substitui a
@@ -21,25 +25,22 @@ from nassaucli.render import renderer_for
 
 @dataclass
 class Container:
-    args: object  # argparse.Namespace
+    account: Optional[str] = None
+    table: bool = False
     _portals: Dict[Tuple[Optional[str], str], Portal] = field(default_factory=dict)
     _screen_param_cache: Dict[Optional[str], Dict[str, str]] = field(default_factory=dict)
 
-    @classmethod
-    def build(cls, args) -> "Container":
-        return cls(args=args)
-
     @property
     def renderer(self):
-        return renderer_for(bool(getattr(self.args, "table", False)))
+        return renderer_for(bool(self.table))
 
     def portal(self, host: str = DEFAULT_HOST) -> Portal:
-        """Substitui `auth.get_client(args.account, host=host)`. Memoizado
+        """Substitui `auth.get_client(account, host=host)`. Memoizado
         por (account, host): duas chamadas do mesmo handler para o mesmo
         host reusam a mesma sessão em vez de reconstruir o Client."""
-        key = (getattr(self.args, "account", None), host)
+        key = (self.account, host)
         if key not in self._portals:
-            self._portals[key] = Portal(account=self.args.account, host=host)
+            self._portals[key] = Portal(account=self.account, host=host)
         return self._portals[key]
 
     def build_client(self, cookies=None, host: str = DEFAULT_HOST):

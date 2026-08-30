@@ -1,18 +1,24 @@
-"""Descrição estável e diffável de uma árvore argparse.
+"""Descrição estável e diffável de uma árvore de comando `click`/`typer`.
 
 Usado para congelar a superfície inteira da CLI (nomes de comando, flags,
 tipos, defaults, obrigatoriedade, help) num golden JSON, de forma que uma
-mudança acidental durante a refatoração para o registry declarativo falhe
-alto e claro.
+mudança acidental na CLI falhe alto e claro.
+
+Reescrito na migração pra `typer`: antes refletia sobre `argparse.Action`
+(`parser._actions`, `_SubParsersAction`); agora reflete sobre
+`click.Parameter`/`click.Command` (o que `typer.main.get_command()`
+devolve) — os nomes de campo mudam (`dest`->`name`, `option_strings`->
+`opts`, sem `kind` de classe argparse), mas o que é congelado é o mesmo:
+nome, tipo, default, obrigatoriedade, help, ordem.
 """
 
-import argparse
+import enum
 from typing import Any, Dict, List, Optional
 
 
 def _jsonable(value: Any) -> Any:
-    if value is argparse.SUPPRESS:
-        return "==SUPPRESS=="
+    if isinstance(value, enum.Enum):
+        return value.value
     if value is None or isinstance(value, (bool, int, float, str)):
         return value
     if isinstance(value, (list, tuple)):
@@ -21,55 +27,57 @@ def _jsonable(value: Any) -> Any:
     raise TypeError(f"valor não serializável na superfície: {value!r}")
 
 
-def _describe_action(action: argparse.Action) -> Optional[Dict[str, Any]]:
-    if isinstance(action, argparse._HelpAction):
+def _type_name(param) -> Optional[str]:
+    t = getattr(param, "type", None)
+    if t is None:
         return None
-    if isinstance(action, argparse._VersionAction):
-        return {"kind": "version", "option_strings": list(action.option_strings)}
-    if isinstance(action, argparse._SubParsersAction):
-        return None  # tratado separadamente por describe_parser
+    return getattr(t, "name", type(t).__name__)
+
+
+def _choices(param) -> Optional[List[Any]]:
+    choices = getattr(getattr(param, "type", None), "choices", None)
+    if not choices:
+        return None
+    return [_jsonable(c) for c in choices]
+
+
+def _describe_param(param) -> Dict[str, Any]:
     return {
-        "kind": type(action).__name__,
-        "option_strings": list(action.option_strings),
-        "dest": action.dest,
-        "nargs": action.nargs,
-        "const": _jsonable(action.const),
-        "default": _jsonable(action.default),
-        "type": None if action.type is None else getattr(action.type, "__name__", str(action.type)),
-        "choices": None if action.choices is None else [_jsonable(c) for c in action.choices],
-        "required": action.required,
-        "metavar": action.metavar,
-        "help": action.help,
+        "kind": type(param).__name__,
+        "opts": list(param.opts),
+        "name": param.name,
+        "nargs": param.nargs,
+        "default": _jsonable(param.default),
+        "type": _type_name(param),
+        "choices": _choices(param),
+        "required": bool(param.required),
+        "multiple": bool(getattr(param, "multiple", False)),
+        "is_flag": bool(getattr(param, "is_flag", False)),
+        "metavar": param.metavar,
+        "help": getattr(param, "help", None),
     }
 
 
-def describe_parser(parser: argparse.ArgumentParser) -> Dict[str, Any]:
-    """Descreve um `ArgumentParser`, recursando em seus subparsers."""
+def describe_parser(cmd) -> Dict[str, Any]:
+    """Descreve um `click.Command`/`click.Group`, recursando em subcomandos."""
 
-    actions: List[Dict[str, Any]] = []
-    subparsers_action = None
-    for action in parser._actions:
-        if isinstance(action, argparse._SubParsersAction):
-            subparsers_action = action
-            continue
-        desc = _describe_action(action)
-        if desc is not None:
-            actions.append(desc)
+    params = [_describe_param(p) for p in cmd.params]
 
-    out: Dict[str, Any] = {"actions": actions, "subparsers": None}
-    if subparsers_action is not None:
+    out: Dict[str, Any] = {"actions": params, "subparsers": None}
+    commands = getattr(cmd, "commands", None)
+    if commands:
         seen_ids = {}
         children = []
-        for name, child_parser in subparsers_action.choices.items():
-            child_id = id(child_parser)
+        for name, child in commands.items():
+            child_id = id(child)
             if child_id in seen_ids:
                 children.append({"name": name, "alias_of": seen_ids[child_id]})
                 continue
             seen_ids[child_id] = name
-            children.append({"name": name, "parser": describe_parser(child_parser)})
+            children.append({"name": name, "parser": describe_parser(child)})
         out["subparsers"] = {
-            "dest": subparsers_action.dest,
-            "required": subparsers_action.required,
+            "dest": None,
+            "required": True,
             "children": children,
         }
     return out
