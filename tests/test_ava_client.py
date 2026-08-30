@@ -328,3 +328,18 @@ def test_disciplines_owned_hits_content_base():
     assert a.disciplines_owned() == [
         {"uuid": "d1", "name": "Cálculo", "progress": 36, "main_teacher": "FULANO"}
     ]
+
+
+def test_weblinks_takes_the_leaf_uuid_not_a_bare_list():
+    """`weblinks(uuid)` — o método antigo (`GET /weblinks/` sem uuid) sempre
+    dava `NOT_FOUND`; o real é por folha, mesma família de `file()`/`page()`
+    (ver docstring do método e do módulo)."""
+    session = FakeSession(
+        routes={
+            _SSO_URL: _Resp("ok"),
+            ava.CONTENT_BASE + "/weblinks/leaf-1":
+                _Resp('{"status":"OK","result":{"uuid":"leaf-1","url":"https://example.com"}}'),
+        }
+    )
+    a = ava.AVA(_FakePortal(session))
+    assert a.weblinks("leaf-1") == {"uuid": "leaf-1", "url": "https://example.com"}

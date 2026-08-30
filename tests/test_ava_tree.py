@@ -21,6 +21,11 @@ ARVORE = {
                     "content": [
                         {"content_type": "FILES", "uuid": "f1", "name": "Slides.pdf"},
                         {"content_type": "PAGES", "uuid": "p1", "name": "Webaula 1"},
+                        # achados cavando calendario/weblinks: content_type que
+                        # o walk original ignorava (dispatcher de clique do SPA
+                        # trata os dois igual a FILES/PAGES/UNITS).
+                        {"content_type": "WEBLINK", "uuid": "wl1", "name": "Site externo"},
+                        {"content_type": "LTI", "uuid": "lti1", "name": "Ferramenta LTI"},
                     ],
                 },
             ],
@@ -59,8 +64,18 @@ def test_iter_units_finds_both_units_with_folder_propagated_from_folder_node():
 def test_iter_leaves_tags_leaves_inside_a_unit_with_its_uuid_and_name():
     leaves = ava.iter_leaves(ARVORE)
     dentro_u1 = [l for l in leaves if l["unit_uuid"] == "u1"]
-    assert {l["type"] for l in dentro_u1} == {"FILES", "PAGES"}
+    assert {l["type"] for l in dentro_u1} == {"FILES", "PAGES", "WEBLINK", "LTI"}
     assert all(l["unit_name"] == "Unidade 1" for l in dentro_u1)
+
+
+def test_iter_leaves_includes_weblink_and_lti():
+    """`WEBLINK`/`LTI` — mesma família de FILES/PAGES no dispatcher de
+    clique do SPA; achado cavando calendario/weblinks."""
+    leaves = ava.iter_leaves(ARVORE)
+    wl = next(l for l in leaves if l["uuid"] == "wl1")
+    assert wl["type"] == "WEBLINK"
+    lti = next(l for l in leaves if l["uuid"] == "lti1")
+    assert lti["type"] == "LTI"
 
 
 def test_iter_leaves_finds_weblessons_inside_unit_2():

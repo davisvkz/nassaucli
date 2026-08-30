@@ -152,7 +152,10 @@ def cmd_tutoriais(ctx):
 
 
 def cmd_weblinks(ctx):
-    return _run(ctx, lambda a: a.weblinks())
+    """Resolve uma folha WEBLINK/LTI (uuid de `ava conteudo`) — não lista
+    todas: `AVA.weblinks()` sem uuid sempre foi `NOT_FOUND`, achado corrigindo
+    o path pra `/weblinks/{uuid}` (ver docstring do método)."""
+    return _run(ctx, lambda a: a.weblinks(ctx.args.uuid))
 
 
 def cmd_raw(ctx):

@@ -88,6 +88,23 @@ descia nele. Corrigido: agora emite essas folhas com os campos extras
 `url`/`start_date`/`status`/`recording` (`None` nas `WEBLESSONS` que vêm de
 dentro de `content`, que não têm esses campos). `ava_download` nunca soube
 baixar `WEBLESSONS` (só `FILES`/`PAGES`), então isso não afeta `ava baixar`.
+
+Um quarto pedido — cavar mais em `calendario`/`weblinks` — achou um bug
+oposto ao de `weblessonsContent`: dessa vez o método já existente estava
+QUEBRADO. `weblinks()` chamava `GET /weblinks/` sem uuid, que sempre
+devolvia `NOT_FOUND` (nenhum teste ao vivo pegou isso porque nenhuma
+sondagem anterior tinha uma folha `WEBLINK` numa disciplina real pra
+exercitar o comando). Lendo o dispatcher de clique do SPA nos chunks JS, a
+chamada de verdade é `GET /weblinks/{uuid}` — o uuid da PRÓPRIA folha
+`WEBLINK`, resolvida como `file()`/`page()`/`unit()`. Corrigido; `uuid`
+agora é obrigatório. O mesmo dispatcher trata `LTI` do mesmo jeito, então
+`iter_leaves()` passou a incluir os dois tipos (nenhuma das 3 disciplinas
+desta conta tem uma folha `WEBLINK`/`LTI` pra confirmar um 200 de verdade,
+mas a rota responde `UNAUTHORIZED` — não `NOT_FOUND` — pra um uuid
+inventado, confirmando que o path em si está certo). `calendario`, em
+contraste, não tinha nada pra achar: os dropdowns de evento (`BOOKING`/
+`ASSESSMENT`) só renderizam o item que `calendar_events()` já traz, sem
+chamada extra — API já mapeada por completo desde a 1ª rodada.
 """
 
 import time
@@ -311,8 +328,22 @@ class AVA:
     def tutorials(self):
         return self._result("/tutorials")
 
-    def weblinks(self):
-        return self._result("/weblinks/")
+    def weblinks(self, uuid):
+        """Resolve uma folha `content_type == "WEBLINK"` da árvore de
+        `discipline()` (mesma família de `file()`/`page()`/`unit()`; leva o
+        `uuid` da PRÓPRIA folha, não o da disciplina).
+
+        Achado que o método anterior (`GET /weblinks/`, sem uuid) SEMPRE
+        devolvia `NOT_FOUND` — nunca funcionou, nenhuma versão publicada
+        tinha um `WEBLINK` pra testar contra. Cavando o clique de verdade nos
+        chunks JS (`.client().get("/weblinks/".concat(e))`, `e` = uuid da
+        folha clicada) achei o path certo; confirmado que a rota existe
+        passando um uuid qualquer: o servidor responde `UNAUTHORIZED`
+        (rejeita aquele id) em vez do `NOT_FOUND` de rota inexistente.
+        Nenhuma das 3 disciplinas desta conta tem uma folha `WEBLINK` pra
+        testar um 200 de verdade — ver `iter_leaves()`, que agora inclui
+        esse tipo (e `LTI`) na lista de folhas."""
+        return self._result(f"/weblinks/{uuid}")
 
     def sofia(self):
         """Plano de estudos LTI Sofia: `{uuid, name, url}` (a `url` é o
@@ -413,10 +444,18 @@ def iter_units(discipline):
 
 
 def iter_leaves(discipline):
-    """Folhas de conteúdo (FILES/WEBLESSONS/PAGES) achatadas, com a unidade pai.
+    """Folhas de conteúdo (FILES/WEBLESSONS/PAGES/WEBLINK/LTI) achatadas, com
+    a unidade pai.
 
     `PAGES` são "webaulas" — uma página com um link (geralmente pra gravação
     Spalla de uma aula ao vivo) em `page["body"]` (HTML); ver `AVA.page()`.
+    `WEBLINK` é um link externo pra resolver com `AVA.weblinks(uuid)`; `LTI`
+    é um lançamento LTI (mesmo esquema de `sofia()`, mas de outro provedor) —
+    achados lendo o dispatcher de clique do SPA nos chunks JS
+    (`["WEBLINK","LTI","FILES","PAGES","UNITS"].includes(content_type)`);
+    nenhuma das 3 disciplinas desta conta tem uma folha desses dois tipos
+    pra confirmar contra dado real, mas o código do app trata os cinco
+    igual — inclui-los aqui é seguro mesmo sem confirmação ao vivo.
 
     `WEBLESSONS` tem DUAS fontes na árvore de `discipline()`, achadas em
     momentos diferentes: dentro de `content` (mesmo tratamento de sempre,
@@ -450,7 +489,7 @@ def iter_leaves(discipline):
         if isinstance(node, dict):
             ct = node.get("content_type")
             cur_unit = node if ct == "UNITS" else unit
-            if ct in ("FILES", "WEBLESSONS", "PAGES"):
+            if ct in ("FILES", "WEBLESSONS", "PAGES", "WEBLINK", "LTI"):
                 emit(node, ct, unit)
             if isinstance(node.get("weblessonsContent"), list):
                 for w in node["weblessonsContent"]:

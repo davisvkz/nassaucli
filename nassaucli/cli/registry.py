@@ -509,8 +509,10 @@ AVA = GroupSpec(
             handler=ava_cmds.cmd_tutoriais, policy=policies.AVA,
         ),
         CommandSpec(
-            name="weblinks", help="Weblinks da disciplina.",
+            name="weblinks",
+            help="Resolve um link externo (uuid de folha WEBLINK/LTI, de `ava conteudo`).",
             handler=ava_cmds.cmd_weblinks, policy=policies.AVA,
+            args=(ArgSpec("uuid", help="UUID da folha WEBLINK/LTI."),),
         ),
         CommandSpec(
             name="raw", help="GET cru em um path da API de conteúdo do AVA.",

@@ -4035,6 +4035,19 @@
                   "actions": [
                     {
                       "kind": "_StoreAction",
+                      "option_strings": [],
+                      "dest": "uuid",
+                      "nargs": null,
+                      "const": null,
+                      "default": null,
+                      "type": null,
+                      "choices": null,
+                      "required": true,
+                      "metavar": null,
+                      "help": "UUID da folha WEBLINK/LTI."
+                    },
+                    {
+                      "kind": "_StoreAction",
                       "option_strings": [
                         "--account"
                       ],

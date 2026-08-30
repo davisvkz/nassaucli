@@ -207,7 +207,8 @@ nassau ava whoami --table        # identidade no Ser Connect (alias, matrícula,
 nassau ava unidades --table      # lista as unidades
 nassau ava conteudo              # arquivos/vídeos/webaulas (ao vivo e gravadas, link do Teams) da disciplina
 nassau ava conteudo --unidade <uuid>   # vídeos + SCORM de uma unidade
-nassau ava progresso | professores | tutoriais | weblinks
+nassau ava progresso | professores | tutoriais
+nassau ava weblinks <uuid>       # resolve uma folha WEBLINK/LTI (uuid de `ava conteudo`)
 nassau ava desempenho --table    # notas por atividade (AV1/AV2/AOL...) e pendências, via AVA
 nassau ava progresso-geral --table   # progresso + professor de CADA disciplina, sem trocar
 nassau ava calendario --de 2026-08-01 --ate 2026-09-30    # padrão: mês corrente
@@ -326,6 +327,16 @@ ficavam num array `weblessonsContent` que `ava conteudo` nunca lia. Corrigido
 `status`/`recording`. Cavando `/disciplines/owned` de novo (achado junto com
 o mural), ficou claro que cada item vem com o `progress` DAQUELA disciplina,
 não só da atual — ver `nassau ava progresso-geral`.
+
+Pedindo pra cavar mais em `calendario`/`weblinks`: **`calendario` não tinha
+nada** (os dropdowns de evento só mostram o que `calendar_events()` já traz).
+Mas `weblinks()` estava **quebrado desde sempre** — o path antigo
+(`GET /weblinks/`, sem uuid) sempre devolvia `NOT_FOUND`, e nenhuma sondagem
+anterior tinha uma folha `WEBLINK` real pra flagrar isso. Corrigido pro path
+de verdade, achado lendo o dispatcher de clique do SPA: `GET /weblinks/{uuid}`,
+o uuid da própria folha (mesma família de `file()`/`page()`) — `nassau ava
+weblinks <uuid>` agora exige o argumento. De quebra, `LTI` (mesmo tratamento
+de `WEBLINK` no app) passou a aparecer em `ava conteudo`.
 
 ## Notas
 
