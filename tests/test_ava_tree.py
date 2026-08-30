@@ -26,6 +26,11 @@ ARVORE = {
                         # trata os dois igual a FILES/PAGES/UNITS).
                         {"content_type": "WEBLINK", "uuid": "wl1", "name": "Site externo"},
                         {"content_type": "LTI", "uuid": "lti1", "name": "Ferramenta LTI"},
+                        # achado cavando tutoriais/raw: TUTORIAL é distinto da
+                        # lista solta de /tutorials, mas o mesmo tipo também
+                        # aparece embutido na árvore, com a url já pronta.
+                        {"content_type": "TUTORIAL", "uuid": "tut1", "name": "Como usar o AVA",
+                         "url": "https://exemplo.com/tutorial.pdf"},
                     ],
                 },
             ],
@@ -64,7 +69,7 @@ def test_iter_units_finds_both_units_with_folder_propagated_from_folder_node():
 def test_iter_leaves_tags_leaves_inside_a_unit_with_its_uuid_and_name():
     leaves = ava.iter_leaves(ARVORE)
     dentro_u1 = [l for l in leaves if l["unit_uuid"] == "u1"]
-    assert {l["type"] for l in dentro_u1} == {"FILES", "PAGES", "WEBLINK", "LTI"}
+    assert {l["type"] for l in dentro_u1} == {"FILES", "PAGES", "WEBLINK", "LTI", "TUTORIAL"}
     assert all(l["unit_name"] == "Unidade 1" for l in dentro_u1)
 
 
@@ -76,6 +81,15 @@ def test_iter_leaves_includes_weblink_and_lti():
     assert wl["type"] == "WEBLINK"
     lti = next(l for l in leaves if l["uuid"] == "lti1")
     assert lti["type"] == "LTI"
+
+
+def test_iter_leaves_includes_tutorial_with_url():
+    """`TUTORIAL` embutido na árvore (distinto da lista solta de
+    `/tutorials`), já com a `url` pronta — achado cavando tutoriais/raw."""
+    leaves = ava.iter_leaves(ARVORE)
+    tut = next(l for l in leaves if l["uuid"] == "tut1")
+    assert tut["type"] == "TUTORIAL"
+    assert tut["url"] == "https://exemplo.com/tutorial.pdf"
 
 
 def test_iter_leaves_finds_weblessons_inside_unit_2():

@@ -105,6 +105,15 @@ inventado, confirmando que o path em si está certo). `calendario`, em
 contraste, não tinha nada pra achar: os dropdowns de evento (`BOOKING`/
 `ASSESSMENT`) só renderizam o item que `calendar_events()` já traz, sem
 chamada extra — API já mapeada por completo desde a 1ª rodada.
+
+Um quinto pedido — cavar mais em `tutoriais`/`raw` — achou mais um tipo de
+folha esquecido, na mesma veia de `WEBLINK`/`LTI`: `content_type ===
+"TUTORIAL"` também aparece na árvore de `discipline()` (distinto da lista
+solta de `/tutorials`), com a URL já embutida (`leaf["url"]`, aberta direto,
+sem resolver por uuid como `WEBLINK`). Ver `iter_leaves()`. `raw()` em si não
+tinha nada pra achar — é só o `GET` genérico usado pra sondar todo o resto;
+deliberadamente sem `POST`/`PUT` (a CLI é somente-leitura por decisão de
+projeto, não por limitação da API).
 """
 
 import time
@@ -444,18 +453,23 @@ def iter_units(discipline):
 
 
 def iter_leaves(discipline):
-    """Folhas de conteúdo (FILES/WEBLESSONS/PAGES/WEBLINK/LTI) achatadas, com
-    a unidade pai.
+    """Folhas de conteúdo (FILES/WEBLESSONS/PAGES/WEBLINK/LTI/TUTORIAL)
+    achatadas, com a unidade pai.
 
     `PAGES` são "webaulas" — uma página com um link (geralmente pra gravação
     Spalla de uma aula ao vivo) em `page["body"]` (HTML); ver `AVA.page()`.
     `WEBLINK` é um link externo pra resolver com `AVA.weblinks(uuid)`; `LTI`
     é um lançamento LTI (mesmo esquema de `sofia()`, mas de outro provedor) —
     achados lendo o dispatcher de clique do SPA nos chunks JS
-    (`["WEBLINK","LTI","FILES","PAGES","UNITS"].includes(content_type)`);
-    nenhuma das 3 disciplinas desta conta tem uma folha desses dois tipos
-    pra confirmar contra dado real, mas o código do app trata os cinco
-    igual — inclui-los aqui é seguro mesmo sem confirmação ao vivo.
+    (`["WEBLINK","LTI","FILES","PAGES","UNITS"].includes(content_type)`).
+    `TUTORIAL` é um tipo à parte no mesmo dispatcher (`content_type ===
+    "TUTORIAL"` abre `leaf["url"]` direto, sem resolver por uuid — achado
+    cavando o comando `ava tutoriais`, que só lista `/tutorials` solto e não
+    tinha pego que o MESMO tipo também aparece embutido na árvore de
+    `discipline()`). Nenhuma das 4 disciplinas desta conta tem uma folha
+    `WEBLINK`/`LTI`/`TUTORIAL` pra confirmar contra dado real, mas o código
+    do app trata os quatro igual a `FILES`/`PAGES` — inclui-los aqui é
+    seguro mesmo sem confirmação ao vivo.
 
     `WEBLESSONS` tem DUAS fontes na árvore de `discipline()`, achadas em
     momentos diferentes: dentro de `content` (mesmo tratamento de sempre,
@@ -489,7 +503,7 @@ def iter_leaves(discipline):
         if isinstance(node, dict):
             ct = node.get("content_type")
             cur_unit = node if ct == "UNITS" else unit
-            if ct in ("FILES", "WEBLESSONS", "PAGES", "WEBLINK", "LTI"):
+            if ct in ("FILES", "WEBLESSONS", "PAGES", "WEBLINK", "LTI", "TUTORIAL"):
                 emit(node, ct, unit)
             if isinstance(node.get("weblessonsContent"), list):
                 for w in node["weblessonsContent"]:
