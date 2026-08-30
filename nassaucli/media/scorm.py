@@ -19,8 +19,8 @@ import re
 from urllib.parse import urljoin
 
 from nassaucli import dom
+from nassaucli.constants import HOST_AVA as _SCORM_HOST
 
-_SCORM_HOST = "serconnect.sereducacional.com"
 _SCORM_ASSET_EXT = (
     "html", "htm", "css", "js", "json", "xml", "txt",
     "png", "jpg", "jpeg", "gif", "svg", "webp", "ico",

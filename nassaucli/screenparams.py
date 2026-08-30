@@ -8,12 +8,7 @@ dos próprios links renderizados na home (`MeuCursoHome.aspx`).
 
 import re
 
-# Mesmo path de disciplinas.MEU_CURSO_PATH (e de menu.MENU_PATH) — repetido
-# aqui de propósito, não importado: este módulo não sabe de argparse nem de
-# `disciplinas.py` (que é uma "feature", não infra) — importar de lá criaria
-# a mesma inversão de camadas que motivou este passo da migração. Um path
-# string é uma duplicação bem menor que um import de módulo inteiro.
-MEU_CURSO_PATH = "/Aluno/MeuCursoHome.aspx"
+from nassaucli.constants import MEU_CURSO_PATH
 
 _PARAM_RE = {
     "curso_edicao": re.compile(r"CursoEdicao=(\d+)"),

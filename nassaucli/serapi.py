@@ -36,10 +36,8 @@ import re
 import tenacity
 
 from nassaucli import dom
-from nassaucli.constants import HOST_ALUNO
+from nassaucli.constants import HOST_ALUNO, MEU_CURSO_PATH
 from nassaucli.infra.http import curl_session
-
-MEU_CURSO_PATH = "/Aluno/MeuCursoHome.aspx"
 
 # Todas de JS: rodam sobre o corpo do <script> já extraído pelo DOM.
 _BLOCO = re.compile(r"createCORSRequest\s*=.*?xhr\.send\(body\);", re.S)

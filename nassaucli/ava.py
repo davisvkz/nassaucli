@@ -121,11 +121,11 @@ from datetime import date, timedelta
 import tenacity
 
 from nassaucli import disciplinas as disc_mod
+from nassaucli.constants import HOST_AVA as AVA_HOST
 from nassaucli.infra.http import sso
 from nassaucli.infra.http.client import AuthExpiredError
 from nassaucli.infra.storage import session_store
 
-AVA_HOST = "serconnect.sereducacional.com"
 AVA_SSO_PATH = "/Aluno/AVASerConnectSSO.aspx"
 CONTENT_BASE = f"https://{AVA_HOST}/api/resources/student/content"
 AUTH_BASE = f"https://{AVA_HOST}/api/resources/auth"

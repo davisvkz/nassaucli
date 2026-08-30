@@ -25,9 +25,8 @@ import time
 
 from nassaucli import dom, textmatch
 from nassaucli import postback as postback_mod
-from nassaucli.constants import HOST_ALUNO
+from nassaucli.constants import HOST_ALUNO, HOST_AVA, MEU_CURSO_PATH
 
-MEU_CURSO_PATH = "/Aluno/MeuCursoHome.aspx"
 LIST_MARKER = "wtList_disciplinasAtual"
 BTN_CLASS = "btn-acessar-sala-virtual"
 PAUSA_PADRAO = 0.8
@@ -35,7 +34,7 @@ MAX_PAGINAS = 8
 
 # Mesmo regex de postback.py — reusado de lá em vez de duplicado. É regex de
 # JS: lido de dentro do `onclick`, já extraído pelo DOM.
-_OSAJAX = postback_mod._OSAJAX
+_OSAJAX = postback_mod.OSAJAX_RE
 # Os quatro abaixo rodam sobre TEXTO já extraído do DOM, não sobre HTML.
 _CTL = re.compile(re.escape(LIST_MARKER) + r"_(ctl\d+)_")
 _DATA_INICIO = re.compile(r"DATA DE IN[ÍI]CIO\s*(\d{2}/\d{2}/\d{4})", re.I)
@@ -262,7 +261,7 @@ def selecionar(portal, nome, max_paginas=MAX_PAGINAS, pausa=PAUSA_PADRAO):
             if combina(row["nome"], nome):
                 r = postback(portal, state, row["widget_name"])
                 final = str(getattr(r, "url", "") or "")
-                navegou = "serconnect.sereducacional.com" in final
+                navegou = HOST_AVA in final
                 return {"linha": row, "http": r.status_code, "url_final": final,
                         "navegou_para_ava": navegou}
     raise DisciplinaError(f"Disciplina não encontrada na lista do portal: {nome!r}")

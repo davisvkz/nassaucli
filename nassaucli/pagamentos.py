@@ -35,13 +35,14 @@ Nenhum efeito colateral observado (as cobranças continuam iguais depois).
 from nassaucli import dom, postback, tela, textmatch
 from nassaucli.constants import HOST_ALUNO
 from nassaucli.endpoints import get as get_screen
+from nassaucli.errors import ConfirmacaoNecessaria, exigir_confirmacao
 
 
 class PagamentosError(RuntimeError):
     pass
 
 
-class AcaoNaoConfirmada(PagamentosError):
+class AcaoNaoConfirmada(ConfirmacaoNecessaria, PagamentosError):
     pass
 
 
@@ -98,11 +99,11 @@ def pix(portal, html, indice, *, confirmar=False):
     """Resolve o código PIX copia-e-cola da cobrança `indice` (1-based, ver
     `cobrancas()`). MUTANTE: exige `confirmar=True` — ver docstring do módulo.
     """
-    if not confirmar:
-        raise AcaoNaoConfirmada(
-            "Gerar um código PIX dispara uma cobrança real no financeiro; "
-            "repita com --confirmar se é isso que você quer."
-        )
+    exigir_confirmacao(
+        confirmar, AcaoNaoConfirmada,
+        "Gerar um código PIX dispara uma cobrança real no financeiro; "
+        "repita com --confirmar se é isso que você quer.",
+    )
     linhas = _linhas_apagar(html)
     if not (1 <= indice <= len(linhas)):
         raise PagamentosError(

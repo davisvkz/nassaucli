@@ -9,6 +9,15 @@ HOST_ADFS = "fs-educ.sempreser.com.br"
 
 DEFAULT_HOST = HOST_ALUNO
 
+# Host da API Ser Connect (AVA) — antes duplicado em ava.AVA_HOST,
+# media/scorm._SCORM_HOST e um literal solto em disciplinas.py.
+HOST_AVA = "serconnect.sereducacional.com"
+
+# Home do portal novo — antes duplicado sob dois nomes (MEU_CURSO_PATH em
+# disciplinas/serapi/screenparams, MENU_PATH em menu/notificacoes) em cinco
+# módulos.
+MEU_CURSO_PATH = "/Aluno/MeuCursoHome.aspx"
+
 # Domínios cujos cookies interessam para autenticar a sessão.
 COOKIE_DOMAINS = (
     "aluno.uninassau.edu.br",

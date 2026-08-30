@@ -32,8 +32,8 @@ Ainda confirmado como AJAX puro sem workaround, este sim sem candidato certo:
 
 from nassaucli import extract, media, postback, textmatch
 from nassaucli.constants import HOST_ALUNO
-
-MENU_PATH = "/Aluno/MeuCursoHome.aspx"
+from nassaucli.constants import MEU_CURSO_PATH as MENU_PATH
+from nassaucli.errors import ConfirmacaoNecessaria, exigir_confirmacao
 
 LEITURA = (
     "Meus documentos",
@@ -58,7 +58,7 @@ class MenuError(RuntimeError):
     pass
 
 
-class AcaoNaoConfirmada(MenuError):
+class AcaoNaoConfirmada(ConfirmacaoNecessaria, MenuError):
     pass
 
 
@@ -95,10 +95,11 @@ def itens(portal):
 def abrir(portal, rotulo, *, saida="./menu", confirmar=False):
     html = _html_atual(portal)
     mutante = _e_mutante(rotulo)
-    if mutante and not confirmar:
-        raise AcaoNaoConfirmada(
+    if mutante:
+        exigir_confirmacao(
+            confirmar, AcaoNaoConfirmada,
             f"{rotulo!r} muda algo de verdade no portal (matrícula, curso, "
-            "chamado...). Repita com --confirmar se é isso que você quer."
+            "chamado...). Repita com --confirmar se é isso que você quer.",
         )
     try:
         resultado = postback.clicar(portal, MENU_PATH, html, rotulo,

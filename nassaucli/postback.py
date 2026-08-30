@@ -32,7 +32,11 @@ from nassaucli import dom, textmatch
 # Regex de JS — o alvo de um postback é lido de dentro de `href`/`onclick`,
 # já extraídos pelo DOM; o que sobra aqui é interpretar JavaScript, não HTML.
 _DOPOSTBACK = re.compile(r"__doPostBack\(\s*'([^']*)'\s*,\s*'([^']*)'\s*\)")
-_OSAJAX = re.compile(r"OsAjax\([^,]+,\s*'([^']*)',\s*'([^']*)'")
+# Público (não `_OSAJAX`): `disciplinas.py` também precisa reconhecer o
+# mecanismo OsAjax nos links de página, sem duplicar o regex nem alcançar um
+# nome privado de outro módulo.
+OSAJAX_RE = re.compile(r"OsAjax\([^,]+,\s*'([^']*)',\s*'([^']*)'")
+_OSAJAX = OSAJAX_RE
 
 
 class PostbackError(RuntimeError):

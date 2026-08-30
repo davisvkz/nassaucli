@@ -29,9 +29,9 @@ import re
 
 from nassaucli import dom, extract, postback, tela
 from nassaucli.constants import HOST_ALUNO
+from nassaucli.constants import MEU_CURSO_PATH as MENU_PATH
 
 NOTIFICACOES_PATH = "/aluno/NotificacoesBoaAcademicoFront.aspx"
-MENU_PATH = "/Aluno/MeuCursoHome.aspx"
 
 # Regex de TEXTO (roda sobre `dom.texto(...)`, não sobre HTML cru).
 _REGISTROS = re.compile(r"(\d+)\s*registros")
