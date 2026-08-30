@@ -63,8 +63,18 @@ nenhuma sondagem anterior porque só é chamado nessa tela específica.
 `discipline()`, acessível via `raw()` se algum dia for útil filtrar por
 isso) e `/home/my-calendar` só repete os 4 `/calendar/<tipo>` que
 `calendar_events()` já cobre. `/home/your-studies` não existe (404
-client-side, igual `/profile`). Com isso a API de conteúdo do Ser Connect
-segue mapeada por completo.
+client-side, igual `/profile`).
+
+Um segundo achado real, lendo o item de menu "Avisos" (`notices` no bundle,
+ícone de megafone) e navegando pra `/notices`: `GET /discipline/notifications`
+(ver `AVA.notices()`) — o mural de recados da disciplina atual, distinto do
+fórum. A mesma tela também chama `/disciplines/owned` (lista completa de
+disciplinas com o corpo docente de cada uma — mais informação que
+`discipline()`, mas redundante com `disciplinas listar` da CLI, que já lista
+por MeuCursoHome.aspx) e `/education_level_links` (um único link externo,
+"Trilha Despertar") — ambos acessíveis via `raw()` se algum dia forem úteis,
+sem justificar um método dedicado ainda. Com isso a API de conteúdo do Ser
+Connect segue mapeada por completo.
 """
 
 import time
@@ -294,6 +304,15 @@ class AVA:
         student_email, impersonated, impersonated_by}`. `key` é a matrícula."""
         return self._result("/me", base=AUTH_BASE)
 
+    def notices(self):
+        """`/discipline/notifications` — o mural de avisos da disciplina atual
+        (achado pedindo pra ler o item de menu "Avisos"/`notices` do SPA, que
+        `nassau ava forum` NÃO cobre: é o quadro de recados do professor/
+        mediador, não o fórum de discussão dos alunos). Cada item tem `title`,
+        `body` (HTML), `publish_date`/`publish_end_date` e `kind`
+        (`"reminder"` para lembretes de webaula, `None` para avisos comuns)."""
+        return self._result("/discipline/notifications")
+
     def my_performance(self):
         """`/my-performance` (achado na 4ª rodada, ver docstring do módulo):
         detalhamento por atividade avaliativa (AV1/AV2/AOL...) da disciplina
@@ -306,8 +325,9 @@ class AVA:
     # --- fórum ---
 
     def threads(self, unit_uuid="general", search="", page=1, limit=10):
-        """Tópicos do fórum. `unit_uuid="general"` = mural geral da
-        disciplina; passe o uuid de uma unidade para o fórum dela."""
+        """Tópicos do fórum (discussão entre alunos — não confundir com
+        `notices()`, o mural de avisos do professor). `unit_uuid="general"` =
+        fórum geral da disciplina; passe o uuid de uma unidade para o dela."""
         return self._result(
             f"/threads?unit_uuid={unit_uuid}&search={search}&page={page}&limit={limit}"
         )

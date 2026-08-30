@@ -293,3 +293,20 @@ def test_my_performance_hits_content_base():
     )
     a = ava.AVA(_FakePortal(session))
     assert a.my_performance() == {"pendencies": {"total_remaining": 2}}
+
+
+def test_notices_hits_discipline_notifications():
+    """`notices()` — o mural de avisos (`/discipline/notifications`, achado
+    lendo o item de menu "Avisos" nos chunks JS), distinto de `threads()`
+    (fórum de discussão)."""
+    session = FakeSession(
+        routes={
+            _SSO_URL: _Resp("ok"),
+            ava.CONTENT_BASE + "/discipline/notifications":
+                _Resp('{"status":"OK","result":[{"uuid":"n1","title":"Aviso",'
+                      '"body":"<p>Oi</p>","kind":"reminder"}]}'),
+        }
+    )
+    a = ava.AVA(_FakePortal(session))
+    assert a.notices() == [{"uuid": "n1", "title": "Aviso", "body": "<p>Oi</p>",
+                             "kind": "reminder"}]

@@ -137,6 +137,12 @@ def cmd_forum(ctx):
     ))
 
 
+def cmd_mural(ctx):
+    """Mural de avisos da disciplina atual (`AVA.notices()`) — não confundir
+    com `nassau ava forum`, que é o fórum de discussão dos alunos."""
+    return _run(ctx, lambda a: a.notices())
+
+
 def cmd_tutoriais(ctx):
     return _run(ctx, lambda a: a.tutorials())
 

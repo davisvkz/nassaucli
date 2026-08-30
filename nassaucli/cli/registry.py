@@ -479,6 +479,11 @@ AVA = GroupSpec(
             handler=ava_cmds.cmd_sofia, policy=policies.AVA,
         ),
         CommandSpec(
+            name="mural",
+            help="Avisos/recados do professor na disciplina atual (não é o fórum).",
+            handler=ava_cmds.cmd_mural, policy=policies.AVA,
+        ),
+        CommandSpec(
             name="forum",
             help="Sem uuid: lista tópicos do fórum. Com uuid: tópico + respostas.",
             handler=ava_cmds.cmd_forum, policy=policies.AVA,
@@ -487,7 +492,7 @@ AVA = GroupSpec(
                     "uuid", nargs="?",
                     help="UUID do tópico a ver (de `ava forum`); omitido, lista os tópicos.",
                 ),
-                ArgSpec("--unidade", help="UUID da unidade (padrão: mural geral da disciplina)."),
+                ArgSpec("--unidade", help="UUID da unidade (padrão: fórum geral da disciplina)."),
                 ArgSpec("--busca", help="Filtro de texto no título/descrição."),
                 ArgSpec("--pagina", type=int, default=1, help="Página (padrão: 1)."),
                 ArgSpec("--limite", type=int, default=10, help="Itens por página (padrão: 10)."),

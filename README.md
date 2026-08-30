@@ -212,7 +212,8 @@ nassau ava desempenho --table    # notas por atividade (AV1/AV2/AOL...) e pendê
 nassau ava calendario --de 2026-08-01 --ate 2026-09-30    # padrão: mês corrente
 nassau ava avaliacoes --de 2026-08-01 --ate 2026-09-30    # provas/AOL (calendar/assessments)
 nassau ava sofia                 # link do plano de estudos Sofia (LTI)
-nassau ava forum --table         # tópicos do mural da disciplina
+nassau ava mural --table         # avisos/recados do professor na disciplina atual
+nassau ava forum --table         # tópicos do fórum (discussão entre alunos)
 nassau ava forum --unidade <uuid>   # fórum de uma unidade específica
 nassau ava forum <uuid>          # um tópico + todas as respostas (aninhadas)
 nassau ava raw /units/<uuid>     # GET cru na API de conteúdo
@@ -311,10 +312,10 @@ visível no site:
 
 O **sino de notificações** SAIU desta lista: estava documentado errado (o
 widget testado antes não era o sino de verdade) — ver `nassau notificacoes`
-acima. `/my-performance` (notas por atividade + pendências) também saiu:
-a 4ª rodada baixou os chunks JS reais do Next.js (não só o SDK de feature
-flags, capturado sem querer nas rodadas anteriores) e achou a chamada — ver
-`nassau ava desempenho`.
+acima. `/my-performance` e o **mural de avisos** (`/discipline/notifications`)
+também saíram: a 4ª rodada baixou os chunks JS reais do Next.js (não só o SDK
+de feature flags, capturado sem querer nas rodadas anteriores) e achou as
+duas chamadas — ver `nassau ava desempenho` e `nassau ava mural`.
 
 ## Notas
 
