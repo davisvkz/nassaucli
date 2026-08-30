@@ -32,7 +32,7 @@ pagamento de cartão de verdade, o que fica decididamente fora de escopo.
 Nenhum efeito colateral observado (as cobranças continuam iguais depois).
 """
 
-from nassaucli import dom, postback, tela, textmatch
+from nassaucli import dom, postback, tela
 from nassaucli.constants import HOST_ALUNO
 from nassaucli.endpoints import get as get_screen
 from nassaucli.errors import ConfirmacaoNecessaria, exigir_confirmacao
@@ -111,26 +111,11 @@ def pix(portal, html, indice, *, confirmar=False):
             '"A pagar".'
         )
     linha = linhas[indice - 1]
-    candidatos = [
-        t for t in postback.targets(linha)
-        if textmatch.norm(t["texto"]) == textmatch.norm("PIX")
-    ]
-    if not candidatos:
-        raise PagamentosError(
-            f'Nenhum botão "PIX" encontrado na cobrança {indice} (já paga? '
-            "sem opção PIX disponível?)."
-        )
-    if len(candidatos) > 1:
-        raise PagamentosError(
-            f'{len(candidatos)} candidatos ambíguos para "PIX" na cobrança {indice}; '
-            "ação mutante não é disparada às cegas."
-        )
-
     path = _path()
     try:
+        alvo = postback.alvo_unico(linha, "PIX", path=f"{path} (cobrança {indice})")
         state = postback.form_state(html, path=path)
-        resp = postback.submit(portal, path, state, candidatos[0], host=HOST_ALUNO,
-                                estado="minimo")
+        resp = postback.submit(portal, path, state, alvo, host=HOST_ALUNO, estado="minimo")
     except postback.PostbackError as exc:
         raise PagamentosError(str(exc)) from exc
     codigo = _extrair_codigo_pix(resp.text)

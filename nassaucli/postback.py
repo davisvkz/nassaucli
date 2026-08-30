@@ -229,6 +229,24 @@ def parse_delta(texto):
     return outers
 
 
+def alvo_unico(fonte, rotulo, *, path, incluir_deprecated=False):
+    """Exatamente um candidato pra `rotulo` em `fonte` — ambíguo é erro,
+    nunca disparo às cegas. A mesma regra que `clicar(mutante=True)` usa
+    internamente, exposta pra quem resolve o alvo fora do fluxo de `clicar`
+    (ex.: `pagamentos.pix`, que antes reimplementava esta checagem inline —
+    a frase "ação mutante não é disparada às cegas" existia duplicada
+    verbatim nos dois módulos)."""
+    candidatos = encontrar(fonte, rotulo, incluir_deprecated=incluir_deprecated)
+    if not candidatos:
+        raise AlvoNaoEncontrado(f"Nenhum link encontrado para {rotulo!r} em {path}.")
+    if len(candidatos) > 1:
+        raise PostbackError(
+            f"{rotulo!r} tem {len(candidatos)} candidatos ambíguos em {path}; "
+            "ação mutante não é disparada às cegas."
+        )
+    return candidatos[0]
+
+
 def resolveu(resp, path):
     """Heurística de "o postback levou a algum lugar" (não voltou pra si mesmo)."""
     ct = (resp.headers.get("content-type") or "").lower()
@@ -255,20 +273,15 @@ def clicar(portal, path, html, rotulo, *, host=None, mutante=False,
     preso à página renderizada). Para ações MUTANTES, exige exatamente um
     candidato após o ranking — ambíguo é erro, nunca tentativa às cegas.
     """
+    if mutante:
+        alvo = alvo_unico(html, rotulo, path=path, incluir_deprecated=incluir_deprecated)
+        state = form_state(html, path=path)
+        resp = submit(portal, path, state, alvo, host=host, timeout=timeout)
+        return {"resp": resp, "alvo": alvo, "tentativas": 1, "candidatos": [alvo]}
+
     candidatos = encontrar(html, rotulo, incluir_deprecated=incluir_deprecated)
     if not candidatos:
         raise AlvoNaoEncontrado(f"Nenhum link encontrado para {rotulo!r} em {path}.")
-
-    if mutante:
-        if len(candidatos) > 1:
-            raise PostbackError(
-                f"{rotulo!r} tem {len(candidatos)} candidatos ambíguos em {path}; "
-                "ação mutante não é disparada às cegas."
-            )
-        alvo = candidatos[0]
-        state = form_state(html, path=path)
-        resp = submit(portal, path, state, alvo, host=host, timeout=timeout)
-        return {"resp": resp, "alvo": alvo, "tentativas": 1, "candidatos": candidatos}
 
     html_atual = html
     for i, alvo in enumerate(candidatos, start=1):
