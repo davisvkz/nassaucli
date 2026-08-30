@@ -16,6 +16,20 @@ Nota de escopo: a aba "Pagos" (`wtTab_Pagos`) tem paginação própria
 (`wtPaginacao`) — `nassau financeiro` só lê a 1ª página, como o resto do
 projeto (nenhum request extra é disparado). Não há dado nesta conta para
 validar a paginação ao vivo; ficou fora desta rodada.
+
+Cada cobrança também tem um botão "Crédito" (osajax, mesmo widget block do
+PIX). Testado com cautela — um único clique, sem preencher nenhum dado de
+cartão depois: a resposta não traz formulário nenhum, só um
+`{"__RedirectToURL": "/Aluno/Pagamentos_listagem.aspx"}` no delta (que
+`postback.parse_delta()` ignora — só extrai `outers`, por isso o resultado
+aparente é "nenhum widget atualizado"). Seguindo o redirect (GET simples), a
+tela é **idêntica** a `LinkTelaPagamentos.aspx` — mesmas duas tabelas, mesmas
+cobranças, nada de token/URL de gateway/formulário de cartão. Ou é um
+passo intermediário de um fluxo maior (que exigiria mais cliques pra
+prosseguir) ou realmente não expõe nada além do que `financeiro` já mostra —
+de qualquer forma, não há dado novo pra extrair sem entrar num fluxo de
+pagamento de cartão de verdade, o que fica decididamente fora de escopo.
+Nenhum efeito colateral observado (as cobranças continuam iguais depois).
 """
 
 import re
