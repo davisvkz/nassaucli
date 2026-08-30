@@ -124,6 +124,29 @@ def encontrar(html, rotulo, *, mecanismo=None, incluir_deprecated=False):
     return candidatos
 
 
+def _estado_minimo(state, alvo, arg):
+    return {
+        "__EVENTTARGET": alvo["target"],
+        "__EVENTARGUMENT": arg,
+        "__OSVSTATE": state.get("__OSVSTATE", ""),
+        "__VIEWSTATE": state.get("__VIEWSTATE", ""),
+        "__VIEWSTATEGENERATOR": state.get("__VIEWSTATEGENERATOR", ""),
+    }
+
+
+def _estado_completo(state, alvo, arg):
+    data = dict(state)
+    data["__EVENTTARGET"] = alvo["target"]
+    data["__EVENTARGUMENT"] = arg
+    return data
+
+
+# Tabela, não `if/elif` com `else` pego-tudo: um `estado` digitado errado
+# levantava em silêncio um "completo" (o `else` cobria qualquer string) —
+# aqui vira erro explícito.
+_MONTAR_ESTADO = {"minimo": _estado_minimo, "completo": _estado_completo}
+
+
 def submit(portal, path, state, alvo, *, host=None, estado="completo",
            event_argument=None, timeout=90):
     """POST no form de `path` com __EVENTTARGET = alvo['target'].
@@ -132,19 +155,13 @@ def submit(portal, path, state, alvo, *, host=None, estado="completo",
     `disciplinas.postback`); `estado="completo"` reenvia todos os hidden
     inputs coletados por `form_state` (mais seguro para forms desconhecidos).
     """
+    montar = _MONTAR_ESTADO.get(estado)
+    if montar is None:
+        raise PostbackError(
+            f"estado={estado!r} desconhecido (esperado 'minimo' ou 'completo')."
+        )
     arg = event_argument if event_argument is not None else (alvo.get("arg") or "")
-    if estado == "minimo":
-        data = {
-            "__EVENTTARGET": alvo["target"],
-            "__EVENTARGUMENT": arg,
-            "__OSVSTATE": state.get("__OSVSTATE", ""),
-            "__VIEWSTATE": state.get("__VIEWSTATE", ""),
-            "__VIEWSTATEGENERATOR": state.get("__VIEWSTATEGENERATOR", ""),
-        }
-    else:
-        data = dict(state)
-        data["__EVENTTARGET"] = alvo["target"]
-        data["__EVENTARGUMENT"] = arg
+    data = montar(state, alvo, arg)
     headers = {"Referer": f"https://{host}{path}"} if host else {}
     return portal.post(path, host=host, data=data, headers=headers, timeout=timeout)
 

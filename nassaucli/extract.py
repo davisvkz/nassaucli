@@ -11,6 +11,9 @@ O parse em si vive em `nassaucli.dom` (selectolax/lexbor) — este módulo só
 decide QUAL estratégia aplicar e em que forma devolver o resultado.
 """
 
+from dataclasses import dataclass
+from typing import Any, Callable
+
 from nassaucli import dom
 
 # Alias público: `_clean`/`clean_text` também é usado fora deste módulo
@@ -67,15 +70,30 @@ def visible_text(html: str, limit: int = 8000):
     return text
 
 
+@dataclass(frozen=True)
+class _Estrategia:
+    nome: str
+    extrair: Callable[[str], Any]
+
+
+# Tupla ORDENADA, no mesmo idioma de `cli.errors.ErrorPolicy`: em modo
+# "auto", a primeira estratégia com conteúdo real vence. "text" não entra
+# aqui — é sempre o fallback final, nunca perde pra "auto" porque
+# `visible_text` quase sempre devolve algo não-vazio.
+_ESTRATEGIAS = (
+    _Estrategia("tables", tables),
+    _Estrategia("fields", fields),
+)
+
+
 def extract(html: str, strategy: str = "auto"):
-    """Extrai conforme a estratégia; 'auto' escolhe a melhor disponível."""
+    """Extrai conforme a estratégia; 'auto' tenta cada uma em ordem e usa a
+    primeira com conteúdo real; sem nenhuma, cai pro texto visível."""
     title = page_title(html)
-    if strategy in ("tables", "auto"):
-        tb = tables(html)
-        if strategy == "tables" or (strategy == "auto" and tb):
-            return {"title": title, "tables": tb}
-    if strategy in ("fields", "auto"):
-        fl = fields(html)
-        if strategy == "fields" or (strategy == "auto" and fl):
-            return {"title": title, "fields": fl}
+    for est in _ESTRATEGIAS:
+        if strategy not in (est.nome, "auto"):
+            continue
+        valor = est.extrair(html)
+        if strategy == est.nome or valor:
+            return {"title": title, est.nome: valor}
     return {"title": title, "text": visible_text(html)}
