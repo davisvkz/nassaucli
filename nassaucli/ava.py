@@ -68,13 +68,13 @@ client-side, igual `/profile`).
 Um segundo achado real, lendo o item de menu "Avisos" (`notices` no bundle,
 ícone de megafone) e navegando pra `/notices`: `GET /discipline/notifications`
 (ver `AVA.notices()`) — o mural de recados da disciplina atual, distinto do
-fórum. A mesma tela também chama `/disciplines/owned` (lista completa de
-disciplinas com o corpo docente de cada uma — mais informação que
-`discipline()`, mas redundante com `disciplinas listar` da CLI, que já lista
-por MeuCursoHome.aspx) e `/education_level_links` (um único link externo,
-"Trilha Despertar") — ambos acessíveis via `raw()` se algum dia forem úteis,
-sem justificar um método dedicado ainda. Com isso a API de conteúdo do Ser
-Connect segue mapeada por completo.
+fórum. A mesma tela também chama `/disciplines/owned` — na hora parecia só
+redundante com `discipline()`/`disciplinas listar`, mas cavando de novo (ver
+`disciplines_owned()`) ficou claro que cada item vem com o `progress` DAQUELA
+disciplina específica, não só da atual — dá pra ver o progresso de todo mundo
+sem `trocar_disciplina()`. `/education_level_links` (um único link externo,
+"Trilha Despertar") continua só acessível via `raw()`, sem método dedicado.
+Com isso a API de conteúdo do Ser Connect segue mapeada por completo.
 
 Um terceiro achado, pedindo pra cavar mais fundo em `/discipline/progress`
 e `/discipline/teachers`: os dois já eram só o que pareciam (`progress` é um
@@ -270,6 +270,15 @@ class AVA:
 
     def teachers(self):
         return self._result("/discipline/teachers")
+
+    def disciplines_owned(self):
+        """`/disciplines/owned` (achado cavando `/disciplines/owned` pedindo
+        mais de `progress()`/`teachers()`): progresso e professor principal
+        de CADA disciplina com conteúdo carregado no AVA — sem precisar
+        `trocar_disciplina()` uma a uma. É um subconjunto de `nassau ava
+        disciplinas` (que lista TODAS as matrículas do semestre via o
+        portal): só entram aqui as que já têm turma/conteúdo no Ser Connect."""
+        return self._result("/disciplines/owned")
 
     def calendar(self, start_date, end_date):
         """Marcadores por dia (`{date, events: [...], count}`), não os eventos

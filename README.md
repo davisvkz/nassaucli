@@ -209,6 +209,7 @@ nassau ava conteudo              # arquivos/vídeos/webaulas (ao vivo e gravadas
 nassau ava conteudo --unidade <uuid>   # vídeos + SCORM de uma unidade
 nassau ava progresso | professores | tutoriais | weblinks
 nassau ava desempenho --table    # notas por atividade (AV1/AV2/AOL...) e pendências, via AVA
+nassau ava progresso-geral --table   # progresso + professor de CADA disciplina, sem trocar
 nassau ava calendario --de 2026-08-01 --ate 2026-09-30    # padrão: mês corrente
 nassau ava avaliacoes --de 2026-08-01 --ate 2026-09-30    # provas/AOL (calendar/assessments)
 nassau ava sofia                 # link do plano de estudos Sofia (LTI)
@@ -322,7 +323,9 @@ duas chamadas — ver `nassau ava desempenho` e `nassau ava mural`.
 achou um bug: as **webaulas** (aula ao vivo e gravações, link do Teams)
 ficavam num array `weblessonsContent` que `ava conteudo` nunca lia. Corrigido
 — agora aparecem com `type: "WEBLESSONS"` e os campos `url`/`start_date`/
-`status`/`recording`.
+`status`/`recording`. Cavando `/disciplines/owned` de novo (achado junto com
+o mural), ficou claro que cada item vem com o `progress` DAQUELA disciplina,
+não só da atual — ver `nassau ava progresso-geral`.
 
 ## Notas
 

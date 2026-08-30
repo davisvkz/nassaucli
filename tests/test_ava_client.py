@@ -310,3 +310,21 @@ def test_notices_hits_discipline_notifications():
     a = ava.AVA(_FakePortal(session))
     assert a.notices() == [{"uuid": "n1", "title": "Aviso", "body": "<p>Oi</p>",
                              "kind": "reminder"}]
+
+
+def test_disciplines_owned_hits_content_base():
+    """`disciplines_owned()` — cada item vem com o `progress` daquela
+    disciplina específica, não só da atual (achado cavando `/disciplines/
+    owned` de novo — ver docstring do módulo)."""
+    session = FakeSession(
+        routes={
+            _SSO_URL: _Resp("ok"),
+            ava.CONTENT_BASE + "/disciplines/owned":
+                _Resp('{"status":"OK","result":[{"uuid":"d1","name":"Cálculo",'
+                      '"progress":36,"main_teacher":"FULANO"}]}'),
+        }
+    )
+    a = ava.AVA(_FakePortal(session))
+    assert a.disciplines_owned() == [
+        {"uuid": "d1", "name": "Cálculo", "progress": 36, "main_teacher": "FULANO"}
+    ]

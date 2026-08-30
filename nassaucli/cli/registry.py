@@ -456,6 +456,12 @@ AVA = GroupSpec(
             handler=ava_cmds.cmd_desempenho, policy=policies.AVA,
         ),
         CommandSpec(
+            name="progresso-geral",
+            help="Progresso + professor principal de cada disciplina com conteúdo no AVA "
+                 "(sem precisar trocar de disciplina).",
+            handler=ava_cmds.cmd_progresso_geral, policy=policies.AVA,
+        ),
+        CommandSpec(
             name="calendario",
             help="Marcadores do calendário por dia (--de/--ate; padrão: mês corrente).",
             handler=ava_cmds.cmd_calendario, policy=policies.AVA,

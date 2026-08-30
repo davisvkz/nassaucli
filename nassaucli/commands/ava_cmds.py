@@ -90,6 +90,10 @@ def cmd_desempenho(ctx):
     return _run(ctx, lambda a: a.my_performance())
 
 
+def cmd_progresso_geral(ctx):
+    return _run(ctx, lambda a: a.disciplines_owned())
+
+
 def _mes_corrente():
     """(início, fim) do mês corrente, como fallback quando --de/--ate faltam."""
     hoje = date.today()
