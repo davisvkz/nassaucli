@@ -18,10 +18,10 @@ não pode ser renovada sem o navegador — sinalizamos para o usuário relogar.
 """
 
 import base64
-import re
 import zlib
 from urllib.parse import quote
 
+from nassaucli import dom
 from nassaucli.constants import HOST_ALUNO
 
 LOGIN_URL = (
@@ -39,14 +39,8 @@ class CredentialFormError(SSOError):
 
 
 def _field(html, name):
-    m = re.search(
-        r"name=['\"]" + re.escape(name) + r"['\"]\s+value=['\"]([^'\"]*)['\"]", html
-    )
-    if not m:
-        m = re.search(
-            r"value=['\"]([^'\"]*)['\"]\s+name=['\"]" + re.escape(name) + r"['\"]", html
-        )
-    return m.group(1) if m else None
+    valor = dom.valor_de_campo(html, name)
+    return valor or None
 
 
 def _saml_redirect_url(adfs_url, authn_b64, relay):
@@ -83,7 +77,7 @@ def establish(session) -> None:
     saml_response = _field(body, "SAMLResponse")
     if not saml_response:
         # Sem SAMLResponse: ADFS mostrou tela de credenciais (cookie expirado).
-        if (re.search(r'type=[\'"]password[\'"]', body) or "userNameInput" in body
+        if (dom.um(body, 'input[type="password"]') is not None or "userNameInput" in body
                 or "/adfs/ls" in str(r2.url)):
             raise CredentialFormError(
                 "A sessão federada (ADFS) expirou. Faça login em "
@@ -93,8 +87,8 @@ def establish(session) -> None:
         raise SSOError("ADFS não retornou SAMLResponse.")
 
     # 3) Consome a asserção no ACS do IdP → estabelece a sessão da app.
-    action = re.search(r'<form[^>]+action="([^"]+)"', body)
-    acs = action.group(1) if action else f"https://{HOST_ALUNO}/IdP/SSO.aspx"
+    form = dom.um(body, "form[action]")
+    acs = dom.attr(form, "action") or f"https://{HOST_ALUNO}/IdP/SSO.aspx"
     relay_resp = _field(body, "RelayState") or relay
     session.post(
         acs,

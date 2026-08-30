@@ -6,15 +6,13 @@ dispatch de CLI. Este módulo não sabe nada de argparse/Context; recebe um
 """
 
 import os
-import re
 import sys
 from urllib.parse import urlparse
 
 from nassaucli import ava as ava_mod
-from nassaucli import media
+from nassaucli import dom, media
 from nassaucli.errors import UnidadeNaoEncontrada
 
-_PAGE_LINK_RE = re.compile(r'href="([^"]+)"')
 _VIDEO_HOSTS = ("spalla", "liquidplatform.com")
 
 
@@ -149,10 +147,10 @@ def _dl_page(ava, uuid, name_hint, dest_dir, quality):
         page = ava.page(uuid)
     except Exception as exc:
         return {"tipo": "webaula", "name": name, "status": f"erro: {exc}"}
-    m = _PAGE_LINK_RE.search(page.get("body") or "")
-    if not m:
+    a = dom.um(page.get("body") or "", "[href]")
+    if a is None:
         return {"tipo": "webaula", "name": name, "status": "sem link no corpo da página"}
-    href = m.group(1)
+    href = dom.attr(a, "href")
     host = urlparse(href).netloc.lower()
     if any(h in host for h in _VIDEO_HOSTS):
         video = {"name": page.get("name") or name_hint, "url": href}

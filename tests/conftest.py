@@ -1,8 +1,10 @@
 """Costura de testes: fixtures HTML reais + a rede de rede falsa.
 
-Todo o conhecimento de "onde a rede entra" mora aqui. A refatoração em
-camadas (ver plano em .claude/plans/) reescreve estas fixtures; o resto da
-suíte não deve saber como o transporte HTTP é construído.
+Todo o conhecimento de "onde a rede entra" mora aqui — o resto da suíte não
+deve saber como o transporte HTTP é construído. `FakeClient` herda de
+`infra.http.client.Client` de verdade (com uma `FakeSession` no lugar do
+`curl_cffi`), não reimplementa `_url`/`_request` à parte — ver a docstring
+de `FakeClient` abaixo.
 """
 
 import json
@@ -12,6 +14,8 @@ from dataclasses import dataclass, field
 from typing import Dict, Optional
 
 import pytest
+
+from nassaucli.infra.http.client import Client
 
 FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")
 
@@ -120,6 +124,15 @@ class FakeSession:
         if self.raise_on is not None:
             exc, self.raise_on = self.raise_on, None
             raise exc
+        if url in self.routes:  # URL exata: sem ambiguidade possível
+            resp = self.routes[url]
+            if isinstance(resp, list):
+                return resp.pop(0) if resp else resp[-1]
+            return resp
+        # Escape hatch por substring, pra quando a rota não é a URL completa
+        # (ex.: só o nome de um path OutSystems). Arriscado quando duas
+        # rotas se prefixam (`/threads/t1` vs `/threads/t1/replies`) — por
+        # isso a URL exata acima sempre vence, e é a forma preferida.
         for pattern, resp in self.routes.items():
             if pattern in url:
                 if isinstance(resp, list):
@@ -139,11 +152,22 @@ class FakeSession:
         return self._respond(method, url, **kw)
 
 
-class FakeClient:
-    """Substitui `nassaucli.transport.Client`. Roteirizado, registra `.calls`."""
+class FakeClient(Client):
+    """`infra.http.client.Client` DE VERDADE com o transporte trocado por
+    uma `FakeSession` — não uma reimplementação paralela. Antes, `FakeClient`
+    duplicava `Client._url` verbatim (e já tinha driftado de sutilezas
+    novas), e como substituía o `Client` inteiro, o caminho de
+    reautenticação (`Client._request`: `_is_login` + replay via `sso.
+    establish`) nunca era exercitado por teste nenhum. Herdando de `Client`,
+    `_url`/`_is_login`/`_establish`/`_do`/`_request` rodam de verdade; só
+    `get`/`post` são sobrepostos, e só para manter `.calls` no formato que
+    a suíte inteira já lê (`(method, path, kwargs)`, com `path` relativo —
+    não a URL montada)."""
 
     def __init__(self, cookies=None, host="aluno.uninassau.edu.br", *, routes=None,
                  transcript=None, raise_on_get=None, cookies_out=None):
+        # Não chama Client.__init__: criaria (e descartaria) uma sessão
+        # curl_cffi real só pra ser substituída na sequência.
         self._host = host
         self._session = FakeSession(cookies=cookies, routes=routes, transcript=transcript)
         self.calls = []
@@ -151,34 +175,19 @@ class FakeClient:
         self._raise_on_get = raise_on_get
         self._cookies_out = cookies_out if cookies_out is not None else (cookies or [])
 
-    @property
-    def raw_session(self):
-        return self._session
-
-    @property
-    def host(self):
-        return self._host
-
-    def _url(self, path, host=None):
-        if path.startswith("http://") or path.startswith("https://"):
-            return path
-        h = host or self._host
-        if not path.startswith("/"):
-            path = "/" + path
-        return f"https://{h}{path}"
-
     def get(self, path, host=None, params=None, headers=None, timeout=45):
         self.calls.append(("GET", path, {"host": host, "params": params, "headers": headers}))
         if self._raise_on_get is not None:
             exc, self._raise_on_get = self._raise_on_get, None
             raise exc
-        return self._session.get(self._url(path, host))
+        return super().get(path, host=host, params=params, headers=headers, timeout=timeout)
 
     def post(self, path, host=None, json_body=None, data=None, headers=None, timeout=45):
         self.calls.append(
             ("POST", path, {"host": host, "json_body": json_body, "data": data, "headers": headers})
         )
-        return self._session.post(self._url(path, host))
+        return super().post(path, host=host, json_body=json_body, data=data, headers=headers,
+                            timeout=timeout)
 
     def get_cookies(self):
         return list(self._cookies_out)

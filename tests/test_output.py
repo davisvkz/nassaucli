@@ -22,13 +22,17 @@ def test_emit_json_default_str_for_unserializable(capsys):
 
 
 def test_emit_table_list_of_dicts_pads_missing_keys_with_trailing_spaces(capsys):
+    """Desde a migração pro `rich` (box=SIMPLE_HEAD): régua em `─`, não
+    `--`, e o gutter entre colunas vem do padding do rich (1 espaço de cada
+    lado), não de um `"  ".join` fixo — mas o espaço à direita continua
+    aparecendo quando uma linha não tem valor pra uma coluna."""
     output.emit([{"a": 1, "b": "x"}, {"a": 22}], table=True)
     out = capsys.readouterr().out
     linhas = out.split("\n")
-    assert linhas[0] == "a   b"
-    assert linhas[1] == "--  -"
-    assert linhas[2] == "1   x"
-    assert linhas[3] == "22   "  # espaço à direita: coluna "b" ausente na 2ª linha
+    assert linhas[0] == "a    b"
+    assert linhas[1] == "──────"
+    assert linhas[2] == "1    x"
+    assert linhas[3] == "22    "  # espaço à direita: coluna "b" ausente na 2ª linha
 
 
 def test_emit_table_column_order_is_first_seen_across_all_rows(capsys):
@@ -68,6 +72,17 @@ def test_as_rows_dict_with_empty_list_falls_to_wrapping_the_dict(capsys):
 def test_as_rows_empty_list_prints_vazio(capsys):
     output.emit([], table=True)
     assert capsys.readouterr().out == "(vazio)\n"
+
+
+def test_emit_table_never_shrinks_columns_outside_a_tty(capsys):
+    """`capsys` não é tty; a tabela nunca deve truncar/derrubar colunas
+    fora de um terminal (ganho do rich sobre o loop manual anterior, que
+    não tinha noção de largura de console nenhuma)."""
+    valor = "x" * 200
+    output.emit([{"a": valor}], table=True)
+    out = capsys.readouterr().out
+    assert valor in out
+    assert "…" not in out
 
 
 def test_as_rows_returns_none_for_list_of_scalars_falls_back_to_json(capsys):

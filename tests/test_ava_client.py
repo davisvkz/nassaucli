@@ -4,6 +4,7 @@ falsificado (o mesmo acessor público que o código de produção usa desde o
 passo 12 da migração)."""
 
 import pytest
+import tenacity
 
 from nassaucli import ava
 from nassaucli import disciplinas as disc_mod
@@ -61,8 +62,13 @@ def test_api_get_returns_result_on_first_ok(monkeypatch):
     assert a.primes == 1  # um prime só, no primeiro attempt
 
 
-def test_api_get_retries_and_reprimes_on_non_ok_json(monkeypatch):
-    """A 1ª resposta não é OK -> re-prime (attempt>0) -> 2ª resposta OK."""
+def test_api_get_retries_and_reprimes_on_non_ok_json():
+    """A 1ª resposta não é OK -> re-prime (attempt>0) -> 2ª resposta OK.
+
+    `wait=tenacity.wait_none()` substitui o antigo `monkeypatch.setattr(
+    ava.time, "sleep", ...)`: o backoff agora é gerenciado pelo `tenacity`
+    (`tenacity.nap.sleep`), não mais por uma chamada direta a `time.sleep`
+    dentro de `ava.py` — não há mais um `ava.time` pra patchar."""
     session = FakeSession(
         routes={
             _SSO_URL: _Resp("ok"),
@@ -73,12 +79,13 @@ def test_api_get_retries_and_reprimes_on_non_ok_json(monkeypatch):
         }
     )
     a = ava.AVA(_FakePortal(session))
-    monkeypatch.setattr(ava.time, "sleep", lambda s: None)
-    assert a.discipline() == {"a": 1}
+    assert a.api_get("/discipline", wait=tenacity.wait_none()) == {
+        "status": "OK", "result": {"a": 1},
+    }
     assert a.primes == 2  # um prime por attempt: 2 attempts
 
 
-def test_api_get_raises_avaerror_after_exhausting_retries(monkeypatch):
+def test_api_get_raises_avaerror_after_exhausting_retries():
     session = FakeSession(
         routes={
             _SSO_URL: _Resp("ok"),
@@ -86,12 +93,11 @@ def test_api_get_raises_avaerror_after_exhausting_retries(monkeypatch):
         }
     )
     a = ava.AVA(_FakePortal(session))
-    monkeypatch.setattr(ava.time, "sleep", lambda s: None)
     with pytest.raises(ava.AVAError):
-        a.discipline()
+        a.api_get("/discipline", wait=tenacity.wait_none())
 
 
-def test_api_get_treats_non_json_body_as_failure_and_retries(monkeypatch):
+def test_api_get_treats_non_json_body_as_failure_and_retries():
     session = FakeSession(
         routes={
             _SSO_URL: _Resp("ok"),
@@ -102,8 +108,9 @@ def test_api_get_treats_non_json_body_as_failure_and_retries(monkeypatch):
         }
     )
     a = ava.AVA(_FakePortal(session))
-    monkeypatch.setattr(ava.time, "sleep", lambda s: None)
-    assert a.discipline() == {}
+    assert a.api_get("/discipline", wait=tenacity.wait_none()) == {
+        "status": "OK", "result": {},
+    }
 
 
 def test_prime_sets_primed_and_persists_cookies_once(monkeypatch):

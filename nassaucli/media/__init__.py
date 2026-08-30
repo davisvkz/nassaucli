@@ -16,7 +16,6 @@ continue funcionando exatamente como antes da divisão.
 
 from nassaucli.media.files import (  # noqa: F401
     _gravar,
-    _progress,
     download,
     download_hls,
     download_with_fallback,

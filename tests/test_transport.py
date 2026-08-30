@@ -3,7 +3,9 @@ o round-trip de cookies — usando um `curl_cffi.requests.Session` de verdade
 (offline: nenhum destes testes toca a rede), com `sso.establish` mockado."""
 
 import pytest
+import tenacity
 
+from nassaucli.infra.http import client as client_mod
 from nassaucli.infra.http import sso
 from nassaucli.infra.http.client import AuthExpiredError, Client, TransportError
 
@@ -158,3 +160,53 @@ def test_transport_error_message_mentions_curl_cffi(monkeypatch):
     com instrução de reinstalação — não exercitável sem quebrar o import de
     verdade, então só confirmamos que a classe existe com essa semântica."""
     assert issubclass(AuthExpiredError, TransportError)
+
+
+# --- retry de transporte (tenacity): só GET, só 5xx/429 ---
+
+
+def _sem_espera(monkeypatch):
+    """`_do` não expõe `wait` (ao contrário de `ava.api_get`/`serapi.
+    contadores`, ele não é chamado direto pelo usuário) — o jeito de não
+    dormir de verdade no teste é substituir a fábrica de espera que
+    `tenacity` chama a cada tentativa."""
+    monkeypatch.setattr(
+        client_mod.tenacity, "wait_exponential_jitter", lambda **kw: tenacity.wait_none()
+    )
+
+
+def test_get_retries_5xx_and_returns_first_success(monkeypatch):
+    _sem_espera(monkeypatch)
+    client, calls = _client_with_fake_session(
+        monkeypatch,
+        [
+            _Resp("https://aluno.uninassau.edu.br/x", status_code=503),
+            _Resp("https://aluno.uninassau.edu.br/x", status_code=200),
+        ],
+    )
+    resp = client.get("/x")
+    assert resp.status_code == 200
+    assert len(calls) == 2
+
+
+def test_get_retries_429_up_to_3_times_then_gives_up(monkeypatch):
+    _sem_espera(monkeypatch)
+    client, calls = _client_with_fake_session(
+        monkeypatch,
+        [_Resp("https://aluno.uninassau.edu.br/x", status_code=429)] * 3,
+    )
+    resp = client.get("/x")
+    assert resp.status_code == 429  # devolve o último resultado, não levanta
+    assert len(calls) == 3
+
+
+def test_post_does_not_retry_5xx_not_idempotent(monkeypatch):
+    """POST nunca retenta — um postback OutSystems não é idempotente."""
+    _sem_espera(monkeypatch)
+    client, calls = _client_with_fake_session(
+        monkeypatch,
+        [_Resp("https://aluno.uninassau.edu.br/x", status_code=503)],
+    )
+    resp = client.post("/x")
+    assert resp.status_code == 503
+    assert len(calls) == 1

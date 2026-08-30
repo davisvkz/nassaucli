@@ -20,12 +20,11 @@ botão renderizado mas o postback não navega a lugar nenhum (a página volta
 para si mesma) — a sala virtual simplesmente ainda não abriu.
 """
 
-import html as _html
 import re
 import time
 
+from nassaucli import dom, textmatch
 from nassaucli import postback as postback_mod
-from nassaucli import textmatch
 from nassaucli.constants import HOST_ALUNO
 
 MEU_CURSO_PATH = "/Aluno/MeuCursoHome.aspx"
@@ -34,18 +33,13 @@ BTN_CLASS = "btn-acessar-sala-virtual"
 PAUSA_PADRAO = 0.8
 MAX_PAGINAS = 8
 
-_ANCHOR_BTN = re.compile(
-    r'<a\b[^>]*class="' + re.escape(BTN_CLASS) + r'"[^>]*onclick="([^"]+)"[^>]*>', re.I
-)
-# Mesmo regex de postback.py — reusado de lá em vez de duplicado.
+# Mesmo regex de postback.py — reusado de lá em vez de duplicado. É regex de
+# JS: lido de dentro do `onclick`, já extraído pelo DOM.
 _OSAJAX = postback_mod._OSAJAX
+# Os quatro abaixo rodam sobre TEXTO já extraído do DOM, não sobre HTML.
 _CTL = re.compile(re.escape(LIST_MARKER) + r"_(ctl\d+)_")
 _DATA_INICIO = re.compile(r"DATA DE IN[ÍI]CIO\s*(\d{2}/\d{2}/\d{4})", re.I)
 _PROFESSOR = re.compile(r"Professor\s*\(a\)\s*:\s*([^\n]+?)\s*(?:Sala de Aula|$)", re.I)
-_PAGE_LINK = re.compile(
-    r'<a\b[^>]*class="ListNavigation_PageNumber"[^>]*onclick="([^"]+)"[^>]*>\s*(\d+)\s*</a>',
-    re.I,
-)
 # Rótulo de cada "BoxPeriodo" na timeline da home (ex.: "2026.2"); usado por
 # `periodos()`/`trocar_periodo()` — ver docstring de `trocar_periodo`.
 _PERIODO_LABEL = re.compile(r"^\d{4}\.\d$")
@@ -71,22 +65,14 @@ def _form_state(html):
 combina = textmatch.combina
 
 
-def _row_spans(html):
-    """Fatia a página pelos tokens `..._ctlNN_...` de cada linha da lista."""
-    ordem, pos = [], {}
-    for m in _CTL.finditer(html):
-        ctl = m.group(1)
-        if ctl not in pos:
-            # `m.start()` costuma cair no MEIO de um atributo id="..."; recuar
-            # até o `<` de abertura da tag evita capturar HTML quebrado.
-            tag_start = html.rfind("<", 0, m.start())
-            pos[ctl] = tag_start if tag_start != -1 else m.start()
-            ordem.append(ctl)
-    spans = {}
-    for i, ctl in enumerate(ordem):
-        fim = pos[ordem[i + 1]] if i + 1 < len(ordem) else len(html)
-        spans[ctl] = (pos[ctl], fim)
-    return spans
+def _card_da_linha(a):
+    """Container da linha: o ancestral MAIS ALTO cujo id casa `_CTL`
+    (`wtList_disciplinasAtual_ctlNN_`). Substitui o corte por offset de
+    bytes que existia aqui antes do DOM: os cards são irmãos, então "do
+    começo deste até o começo do próximo" e "a subárvore deste" davam o
+    mesmo resultado — só que o corte por texto não podia cortar no meio de
+    um atributo, e por isso precisava recuar até o `<` de abertura."""
+    return dom.ancestral_mais_alto(a, lambda n: bool(_CTL.search(dom.attr(n, "id"))))
 
 
 def _row_name(bruto_texto):
@@ -112,23 +98,21 @@ def parse_rows(html, *, bruto=False):
 
     `bruto=True` também inclui `row["bruto"]`: o texto visível normalizado da
     linha inteira (já calculado aqui, normalmente descartado) — é dele que
-    `notas.py` extrai as avaliações, sem duplicar o corte por `_row_spans`.
+    `notas.py` extrai as avaliações, sem duplicar o recorte do card feito
+    por `_card_da_linha`.
     """
-    spans = _row_spans(html)
+    root = dom.raiz(html)
     rows = []
-    for m in _ANCHOR_BTN.finditer(html):
-        onclick = _html.unescape(m.group(1))
+    for a in dom.todos(root, f"a.{BTN_CLASS}"):
+        onclick = dom.attr(a, "onclick")
         oa = _OSAJAX.search(onclick)
         if not oa:
             continue
         widget_id, widget_name = oa.group(1), oa.group(2)
         ctl_m = _CTL.search(widget_id)
         ctl = ctl_m.group(1) if ctl_m else None
-        ini, fim = spans.get(ctl, (max(0, m.start() - 2000), m.start()))
-        bruto_html = html[ini:fim]
-        bruto_texto = re.sub(
-            r"\s+", " ", _html.unescape(re.sub(r"<[^>]+>", " ", bruto_html))
-        ).strip()
+        base = _card_da_linha(a) or a
+        bruto_texto = dom.texto(base, sep=" ")
         data_m = _DATA_INICIO.search(bruto_texto)
         prof_m = _PROFESSOR.search(bruto_texto)
         row = {
@@ -147,11 +131,12 @@ def parse_rows(html, *, bruto=False):
 def _page_links(html):
     """Links numéricos de paginação ('1 2 ...') como alvos de postback."""
     out = []
-    for m in _PAGE_LINK.finditer(html):
-        onclick = _html.unescape(m.group(1))
+    for a in dom.todos(html, "a.ListNavigation_PageNumber"):
+        onclick = dom.attr(a, "onclick")
         oa = _OSAJAX.search(onclick)
-        if oa:
-            out.append({"pagina": int(m.group(2)), "widget_name": oa.group(2)})
+        pagina_texto = dom.texto(a)
+        if oa and pagina_texto.strip().isdigit():
+            out.append({"pagina": int(pagina_texto), "widget_name": oa.group(2)})
     return out
 
 
@@ -159,8 +144,11 @@ def _current_page(html):
     """Número da página atualmente renderizada (o widget lembra a última
     página vista na sessão — uma nova visita a MeuCursoHome.aspx pode não
     começar na página 1)."""
-    m = re.search(r'class="ListNavigation_CurrentPageNumber"[^>]*>\s*(\d+)\s*<', html)
-    return int(m.group(1)) if m else 1
+    no = dom.um(html, ".ListNavigation_CurrentPageNumber")
+    if no is None:
+        return 1
+    m = re.search(r"\d+", dom.texto(no))
+    return int(m.group(0)) if m else 1
 
 
 def postback(portal, state, widget_name, event_argument="", timeout=90):

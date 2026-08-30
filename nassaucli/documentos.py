@@ -36,19 +36,13 @@ falhar com `AuthExpiredError` mesmo com a sessão do portal novo saudável, e
 que isso não é bug da CLI.
 """
 
-import re
 import time
 
-from nassaucli import media, postback
+from nassaucli import dom, media, postback
 from nassaucli.constants import HOST_ALUNO
 
 RELATORIOS_PATH = "/portalaluno/Relatorios.aspx"
 COMPROVANTE_PATH = "/Aluno/ComprovanteRenovacao.aspx"
-
-_SELECT_PERIODO = re.compile(
-    r'<select\b[^>]*name="([^"]*wtPeriodoLetivoSelect)"[^>]*>(.*?)</select>', re.S
-)
-_OPTION = re.compile(r'<option\b[^>]*value="([^"]*)"[^>]*>([^<]*)</option>', re.S)
 
 CATALOGO = {
     "historico": "Histórico Acadêmico",
@@ -149,15 +143,18 @@ def _html_comprovante(portal):
 
 
 def _select_periodo(html):
-    m = _SELECT_PERIODO.search(html)
-    if not m:
+    sel = next(
+        (s for s in dom.selects(html) if dom.attr(s, "name").endswith("wtPeriodoLetivoSelect")),
+        None,
+    )
+    if sel is None:
         raise DocumentoError(
             'Seletor de período não encontrado em ComprovanteRenovacao.aspx '
             "(a tela pode ter mudado)."
         )
-    nome = m.group(1)
+    nome = dom.attr(sel, "name")
     # placeholder "Selecione" (value __ossli_0) não é um período real.
-    opcoes = [v for v, _label in _OPTION.findall(m.group(2)) if not v.startswith("__ossli")]
+    opcoes = [v for v, _label in dom.opcoes(sel) if not v.startswith("__ossli")]
     return nome, opcoes
 
 

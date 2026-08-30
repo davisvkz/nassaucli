@@ -4,7 +4,9 @@ escrita atômica (`.part` + `os.replace`), pula o que já existe."""
 import os
 import shutil
 import subprocess
-import sys
+
+from rich.console import Console
+from rich.progress import BarColumn, DownloadColumn, Progress, TextColumn, TimeRemainingColumn
 
 from nassaucli.infra.http import curl_session
 from nassaucli.media.responses import nome_do_response
@@ -43,29 +45,28 @@ def download(url, dest_path, client=None):
     # Usa o transporte Chrome-TLS do próprio cliente quando disponível (mesma
     # sessão/cookies); senão, uma sessão curl_cffi anônima (CDN público).
     if client is not None:
-        s = client._session
+        s = client.raw_session
     else:
         s = curl_session.create()
 
     r = s.get(url, stream=True, timeout=600)
 
     def _escrever(fh):
+        if r.status_code >= 400:
+            r.close()
+            raise RuntimeError(f"download falhou: HTTP {r.status_code} {url[:80]}")
+        length = int(r.headers.get("content-length") or 0)
         total = 0
         try:
-            if r.status_code >= 400:
-                raise RuntimeError(f"download falhou: HTTP {r.status_code} {url[:80]}")
-            length = int(r.headers.get("content-length") or 0)
-            last = [-1]
-            for chunk in r.iter_content(65536):
-                if not chunk:
-                    continue
-                fh.write(chunk)
-                total += len(chunk)
-                _progress(total, length, last)
+            with _Progresso(length) as barra:
+                for chunk in r.iter_content(65536):
+                    if not chunk:
+                        continue
+                    fh.write(chunk)
+                    total += len(chunk)
+                    barra.avancar(len(chunk))
         finally:
             r.close()
-        if sys.stderr.isatty():
-            sys.stderr.write("\n")
         return total
 
     return _gravar(dest_path, _escrever)
@@ -91,24 +92,38 @@ def save_response(resp, dest_dir, fallback="documento"):
     return out
 
 
-def _progress(done, total, last):
-    # Só atualiza quando muda o passo (1% se há tamanho; a cada 4 MB senão) e
-    # apenas em terminais interativos, para não poluir logs/pipes.
-    if not sys.stderr.isatty():
-        return
-    if total:
-        step = done * 100 // total
-    else:
-        step = done // (4 * 1024 * 1024)
-    if step == last[0]:
-        return
-    last[0] = step
-    if total:
-        bar = "#" * (step // 4)
-        sys.stderr.write(f"\r  {step:3d}% [{bar:<25}] {done // 1024 // 1024} MB")
-    else:
-        sys.stderr.write(f"\r  {done // 1024 // 1024} MB")
-    sys.stderr.flush()
+class _Progresso:
+    """Barra de progresso de download via `rich.progress`. No-op fora de
+    terminais interativos (pipe/log), como a barra ASCII que substitui —
+    `Console(stderr=True).is_terminal` é o mesmo gate que antes era
+    `sys.stderr.isatty()`."""
+
+    def __init__(self, total):
+        console = Console(stderr=True)
+        self._ativo = console.is_terminal
+        self._rich = None
+        self._task = None
+        if self._ativo:
+            self._rich = Progress(
+                TextColumn("[progress.description]{task.description}"),
+                BarColumn(),
+                DownloadColumn(),
+                TimeRemainingColumn(),
+                console=console,
+            )
+            self._rich.__enter__()
+            self._task = self._rich.add_task("baixando", total=total or None)
+
+    def avancar(self, n):
+        if self._rich is not None:
+            self._rich.update(self._task, advance=n)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc_info):
+        if self._rich is not None:
+            self._rich.__exit__(*exc_info)
 
 
 def download_hls(m3u8_url, dest_path):

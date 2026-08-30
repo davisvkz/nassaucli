@@ -34,16 +34,10 @@ da tela abrem um processo de estágio NOVO (mutante) — não há comando para
 isso.
 """
 
-import re
-
-from nassaucli import extract, media, postback
+from nassaucli import dom, media, postback
 from nassaucli.constants import HOST_ALUNO
 
 ESTAGIOS_PATH = "/Estagios/"
-
-_TABLE_PROCESSOS = re.compile(
-    r'<table\b[^>]*id="[^"]*wtTableEstagioProcessos"[^>]*>.*?</table>', re.S
-)
 
 MATERIAIS = {
     "guia": "Baixe o guia de estágio!",
@@ -68,16 +62,13 @@ def processos(portal, html=None):
     """Lista de processos de estágio (linha vazia == lista vazia, não erro)."""
     if html is None:
         html = _html_atual(portal)
-    m = _TABLE_PROCESSOS.search(html)
-    if not m:
+    tabela = dom.por_sufixo_de_id(html, "wtTableEstagioProcessos", tag="table")
+    if tabela is None:
         raise EstagioError(
             'Tabela "Lista de processos" não encontrada em /Estagios/ '
             "(o portal pode ter mudado)."
         )
-    tabela = extract.tables(m.group(0))
-    if not tabela:
-        return []
-    linhas = tabela[0]["rows"]
+    linhas = dom.tabela_como_dict(tabela)["rows"]
     out = []
     for linha in linhas:
         valores = [v for v in linha.values() if v]
@@ -102,10 +93,10 @@ def materiais(portal, html=None):
 def _hrefs_com_texto(html):
     """Texto de <a> com href real (não postback) — cobre "Modelos de
     documentos", que navega direto em vez de disparar __doPostBack/OsAjax."""
-    for m in re.finditer(r"<a\b([^>]*)>(.*?)</a>", html, re.S):
-        attrs, inner = m.group(1), m.group(2)
-        if re.search(r'href="(?!javascript:|#)', attrs):
-            texto = extract.clean_text(inner)
+    for a in dom.ancoras(html):
+        href = dom.attr(a, "href")
+        if href and not href.startswith(("javascript:", "#")):
+            texto = dom.texto(a)
             if texto:
                 yield texto
 

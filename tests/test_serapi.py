@@ -5,6 +5,7 @@ docstring de nassaucli/serapi.py, achado numa varredura de rede)."""
 import os
 
 import pytest
+import tenacity
 
 from nassaucli import serapi
 from tests.conftest import FakeResponse
@@ -73,11 +74,11 @@ def test_contadores_tenta_de_novo_quando_bloco_some_do_primeiro_render(monkeypat
             return FakeResponse(text="[]", headers={"content-type": "application/json"})
 
     monkeypatch.setattr(serapi.curl_session, "create", lambda: _FakeAnonSession())
-    assert serapi.contadores(portal, tentativas=3) == []
+    assert serapi.contadores(portal, tentativas=3, wait=tenacity.wait_none()) == []
     assert portal.gets == 2
 
 
 def test_contadores_raises_when_block_never_appears(monkeypatch):
     portal = _FakePortal([SEM_BLOCO, SEM_BLOCO])
     with pytest.raises(serapi.SerapiError):
-        serapi.contadores(portal, tentativas=2)
+        serapi.contadores(portal, tentativas=2, wait=tenacity.wait_none())

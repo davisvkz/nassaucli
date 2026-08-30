@@ -1,5 +1,5 @@
-"""`disciplinas.parse_rows` sobre a captura real — cobre o parser posicional
-puro (`_row_spans`/`_row_name`) SEM chamar os privados diretamente."""
+"""`disciplinas.parse_rows` sobre a captura real — cobre o parser DOM puro
+(`_card_da_linha`/`_row_name`) SEM chamar os privados diretamente."""
 
 from nassaucli import disciplinas as disc_mod
 
@@ -71,7 +71,15 @@ def test_row_name_sem_ancoras_devolve_o_texto_bruto_inteiro():
     """Sem "Não informado" nem "Professor" no texto, `_row_name` devolve o
     texto (stripado) por inteiro — o corte de 120 chars só se aplica quando
     o texto fica vazio após o processamento (linha em branco), não como
-    limite geral de tamanho."""
+    limite geral de tamanho.
+
+    Desde a migração pro DOM (selectolax), o card da linha é a subárvore
+    inteira do `<div id="..._ctl00_...">` — inclusive o texto do próprio
+    `<a>` ("abrir"). Antes, quando o card era um recorte por offset de
+    bytes, o corte parava no `<` de abertura da âncora e "abrir" ficava de
+    fora. Isto não é regressão de `_row_name` (o ponto do teste — não
+    truncar em 120 chars — continua valendo); é o fim de um artefato do
+    corte por bytes."""
     texto_longo = "X" * 200
     html_completo = (
         f'<div id="wtList_disciplinasAtual_ctl00_x">{texto_longo}'
@@ -80,4 +88,4 @@ def test_row_name_sem_ancoras_devolve_o_texto_bruto_inteiro():
         "</div>"
     )
     rows = disc_mod.parse_rows(html_completo)
-    assert rows[0]["nome"] == texto_longo
+    assert rows[0]["nome"] == texto_longo + " abrir"

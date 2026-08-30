@@ -99,7 +99,8 @@ def _reorder(commands, order):
 
 def build_parser():
     """Mantido por compat com quem chamava `nassaucli.cli.build_parser()`
-    (hoje só `tests/tools/dump_surface.py`) — devolve o `click.Command` raiz."""
+    (hoje só o snapshot de superfície em `tests/test_cli_surface.py`) —
+    devolve o `click.Command` raiz."""
     cmd = typer.main.get_command(app)
     _reorder(cmd.commands, _TOP_LEVEL_ORDER)
     return cmd

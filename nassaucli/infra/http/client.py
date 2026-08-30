@@ -7,10 +7,16 @@ senha.
 
 from typing import Dict, List, Optional
 
+import tenacity
+
 from nassaucli.constants import DEFAULT_HOST
 from nassaucli.infra.http import curl_session, sso
 
 LOGIN_MARKERS = ("/IdP/Login.aspx", "/LoginSelector.aspx")
+# 5xx (erro do servidor) + 429 (rate limit) — status que valem retentar.
+# Só em GET: os postbacks OutSystems não são idempotentes, e um replay de
+# POST em cima de um 5xx pode duplicar uma ação (ex.: gerar PIX duas vezes).
+_STATUS_RETENTAVEIS = (429, 500, 502, 503, 504)
 
 
 class TransportError(RuntimeError):
@@ -90,8 +96,31 @@ class Client:
             ) from exc
 
     def _do(self, method: str, url: str, **kw):
-        return self._session.request(method, url, timeout=kw.pop("timeout", 45),
-                                     allow_redirects=True, **kw)
+        timeout = kw.pop("timeout", 45)
+
+        def _uma_tentativa():
+            return self._session.request(method, url, timeout=timeout,
+                                         allow_redirects=True, **kw)
+
+        if method != "GET":
+            return _uma_tentativa()
+
+        # Retry com backoff só em GET, só para 5xx/429 — ver `_STATUS_RETENTAVEIS`.
+        for tentativa in tenacity.Retrying(
+            stop=tenacity.stop_after_attempt(3),
+            wait=tenacity.wait_exponential_jitter(initial=0.5, max=6),
+            retry=tenacity.retry_if_result(
+                lambda r: getattr(r, "status_code", None) in _STATUS_RETENTAVEIS
+            ),
+            retry_error_callback=lambda state: state.outcome.result(),
+        ):
+            # `AttemptManager.__exit__` zera o resultado pra None ao sair do
+            # `with` sem exceção — por isso `set_result` roda DEPOIS, não
+            # dentro do bloco (senão o `__exit__` sobrescreveria de volta).
+            with tentativa:
+                resp = _uma_tentativa()
+            tentativa.retry_state.set_result(resp)
+        return resp
 
     def _request(self, method: str, path: str, host: Optional[str], headers: Optional[Dict],
                  timeout: int, **kw):

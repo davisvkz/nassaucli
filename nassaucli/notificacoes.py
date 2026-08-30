@@ -10,11 +10,11 @@ envelope AJAX do `OsAjax` (ver `postback.osajax`/`postback.parse_delta`).
 
 Dentro do popup do sino há o link "Todas as notificações", que leva à tela
 GET normal `NotificacoesBoaAcademicoFront.aspx` — daí `listar()`/`contagem()`
-não precisarem de nenhum truque, só de `extract.tables()` com uma limpeza de
-cabeçalho: o HTML real tem `<script>` embutido dentro de cada `<th>` de coluna
-ordenável (`RichWidgets_List_SortColumn(...)`), e como `extract._clean` só
-remove TAGS (não o conteúdo de `<script>`), esse JS vaza pro texto do
-cabeçalho — `_limpar_cabecalho` corta tudo a partir do marcador `lnkSort`.
+não precisarem de nenhum truque, só de `dom.tabela_como_dict()`: o HTML real
+tem `<script>` embutido dentro de cada `<th>` de coluna ordenável
+(`RichWidgets_List_SortColumn(...)`), mas `nassaucli.dom.parse()` já remove
+`<script>`/`<style>` do texto por padrão, então os cabeçalhos saem limpos sem
+nenhum truque adicional aqui.
 
 Nesta conta a lista vem sempre vazia ("Não há notificações para exibir" / "0
 registros") — **vazio é sucesso, não erro**, no mesmo espírito de
@@ -27,15 +27,13 @@ filtram de verdade. "Marcar todas como lidas" é mutante e também não entra.
 
 import re
 
-from nassaucli import extract, postback
+from nassaucli import dom, extract, postback
 from nassaucli.constants import HOST_ALUNO
 
 NOTIFICACOES_PATH = "/aluno/NotificacoesBoaAcademicoFront.aspx"
 MENU_PATH = "/Aluno/MeuCursoHome.aspx"
 
-_TABLE = re.compile(
-    r'<table\b[^>]*id="[^"]*wtNotificacaoPortalTable"[^>]*>.*?</table>', re.S
-)
+# Regex de TEXTO (roda sobre `dom.texto(...)`, não sobre HTML cru).
 _REGISTROS = re.compile(r"(\d+)\s*registros")
 _PLACEHOLDER = "Não há notificações para exibir"
 
@@ -50,40 +48,23 @@ def _html_atual(portal):
     ).text
 
 
-def _limpar_cabecalho(texto):
-    """Corta o JS de `RichWidgets_List_SortColumn(...)` que vaza pro texto do
-    <th> (ver docstring do módulo) — sobra só o rótulo real da coluna."""
-    idx = texto.find("lnkSort")
-    return (texto[:idx] if idx != -1 else texto).strip()
-
-
 def listar(portal, html=None):
     """Notificações da tela dedicada (linha vazia == lista vazia, não erro)."""
     if html is None:
         html = _html_atual(portal)
-    m = _TABLE.search(html)
-    if not m:
+    tabela = dom.por_sufixo_de_id(html, "wtNotificacaoPortalTable", tag="table")
+    if tabela is None:
         raise NotificacaoError(
             'Tabela de notificações não encontrada em '
             f"{NOTIFICACOES_PATH} (o portal pode ter mudado)."
         )
-    tabela = extract.tables(m.group(0))
-    if not tabela:
-        return []
-    headers = [_limpar_cabecalho(h) for h in tabela[0]["headers"]]
+    tb = dom.tabela_como_dict(tabela)
     out = []
-    for linha in tabela[0]["rows"]:
+    for linha in tb["rows"]:
         valores = [v for v in linha.values() if v]
         if len(valores) == 1 and _PLACEHOLDER in valores[0]:
             continue
-        # `dict_from_row` já usou os headers crus como chave; remonta com os
-        # limpos, na mesma ordem posicional.
-        crus = list(linha.keys())
-        limpo = {}
-        for i, valor in enumerate(linha.values()):
-            chave = headers[i] if i < len(headers) and headers[i] else crus[i]
-            limpo[chave] = valor
-        out.append(limpo)
+        out.append(linha)
     return out
 
 
@@ -91,7 +72,7 @@ def contagem(portal, html=None):
     """O "N registros" do rodapé da tabela."""
     if html is None:
         html = _html_atual(portal)
-    m = _REGISTROS.search(html)
+    m = _REGISTROS.search(dom.texto(html))
     if not m:
         raise NotificacaoError(f"Rodapé de registros não encontrado em {NOTIFICACOES_PATH}.")
     return int(m.group(1))

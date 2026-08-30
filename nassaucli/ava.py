@@ -116,8 +116,9 @@ deliberadamente sem `POST`/`PUT` (a CLI é somente-leitura por decisão de
 projeto, não por limitação da API).
 """
 
-import time
 from datetime import date, timedelta
+
+import tenacity
 
 from nassaucli import disciplinas as disc_mod
 from nassaucli.infra.http import sso
@@ -152,6 +153,11 @@ def _month_ranges(start_date, end_date):
 
 class AVAError(RuntimeError):
     pass
+
+
+class _RespostaNaoOk(Exception):
+    """Sinaliza pro `tenacity.Retrying` de `AVA.api_get` que a tentativa não
+    trouxe `{"status": "OK"}` — nunca escapa de `api_get` (vira `AVAError`)."""
 
 
 class AVA:
@@ -241,25 +247,30 @@ class AVA:
 
     # --- API de conteúdo ---
 
-    def api_get(self, path, retries=4, base=CONTENT_BASE):
+    def api_get(self, path, retries=4, base=CONTENT_BASE, wait=None):
         """GET em `base`+path; devolve o JSON completo ({status,result}).
 
         `base` default é `CONTENT_BASE` (compatível com todos os chamadores
         atuais); `AVA.me()` passa `AUTH_BASE`.
 
         Refaz o prime automaticamente diante da corrida intermitente do SSO
-        (respostas de erro/HTML de login).
+        (respostas de erro/HTML de login). Backoff exponencial com jitter
+        (`tenacity`) entre tentativas — antes era um `time.sleep(0.6)` fixo.
+        `wait` é injetável (ex.: `tenacity.wait_none()`) para os testes não
+        dormirem de verdade.
         """
         s = self.portal.client.raw_session
         headers = {
             "Accept": "application/json, text/plain, */*",
             "Referer": f"https://{AVA_HOST}/home",
         }
-        last = None
-        for attempt in range(retries):
-            self.prime(force=(attempt > 0))
-            r = s.get(base + path, headers=headers, timeout=60,
-                      allow_redirects=True)
+        tentativa = {"n": 0}
+        ultimo = {"valor": None}
+
+        def _uma_tentativa():
+            self.prime(force=(tentativa["n"] > 0))
+            tentativa["n"] += 1
+            r = s.get(base + path, headers=headers, timeout=60, allow_redirects=True)
             body = r.text.strip()
             if body.startswith("{"):
                 try:
@@ -268,11 +279,24 @@ class AVA:
                     j = None
                 if j is not None and j.get("status") == "OK":
                     return j
-                last = j if j is not None else body[:200]
+                ultimo["valor"] = j if j is not None else body[:200]
             else:
-                last = f"HTTP {r.status_code} (não-JSON)"
-            time.sleep(0.6)
-        raise AVAError(f"API do AVA não respondeu OK para {path}: {last}")
+                ultimo["valor"] = f"HTTP {r.status_code} (não-JSON)"
+            raise _RespostaNaoOk()
+
+        padrao = tenacity.wait_exponential_jitter(initial=0.6, max=8)
+        try:
+            for tentativa_retry in tenacity.Retrying(
+                stop=tenacity.stop_after_attempt(retries),
+                wait=wait if wait is not None else padrao,
+                retry=tenacity.retry_if_exception_type(_RespostaNaoOk),
+                reraise=True,
+            ):
+                with tentativa_retry:
+                    resultado = _uma_tentativa()
+        except _RespostaNaoOk:
+            raise AVAError(f"API do AVA não respondeu OK para {path}: {ultimo['valor']}") from None
+        return resultado
 
     def _result(self, path, base=CONTENT_BASE):
         return self.api_get(path, base=base).get("result")

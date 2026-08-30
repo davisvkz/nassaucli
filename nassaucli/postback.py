@@ -23,22 +23,14 @@ XMLHttpRequest`. Isso é o que `osajax()`/`parse_delta()` abaixo fazem — sem
 hardcodar nenhum id, só o mecanismo de transporte que faltava.
 """
 
-import html as _html
 import json
 import re
 import time
 
-from nassaucli import textmatch
-from nassaucli.extract import clean_text
+from nassaucli import dom, textmatch
 
-_HIDDEN_INPUT = re.compile(r'<input\b[^>]*type="hidden"[^>]*>', re.I)
-_NAME = re.compile(r'name="([^"]+)"')
-_VALUE = re.compile(r'value="([^"]*)"')
-
-_ANCHOR = re.compile(r"<a\b([^>]*)>(.*?)</a>", re.I | re.S)
-_HREF = re.compile(r'href="([^"]*)"', re.I)
-_ONCLICK = re.compile(r'onclick="([^"]*)"', re.I)
-_STYLE = re.compile(r'style="([^"]*)"', re.I)
+# Regex de JS — o alvo de um postback é lido de dentro de `href`/`onclick`,
+# já extraídos pelo DOM; o que sobra aqui é interpretar JavaScript, não HTML.
 _DOPOSTBACK = re.compile(r"__doPostBack\(\s*'([^']*)'\s*,\s*'([^']*)'\s*\)")
 _OSAJAX = re.compile(r"OsAjax\([^,]+,\s*'([^']*)',\s*'([^']*)'")
 
@@ -48,15 +40,9 @@ class PostbackError(RuntimeError):
 
 
 def form_state(html, *, path=""):
-    """Todos os hidden inputs do form, prontos para reenvio."""
-    state = {}
-    for m in _HIDDEN_INPUT.finditer(html):
-        tag = m.group(0)
-        name = _NAME.search(tag)
-        if not name:
-            continue
-        value = _VALUE.search(tag)
-        state[name.group(1)] = _html.unescape(value.group(1)) if value else ""
+    """Todos os hidden inputs do form, prontos para reenvio. `html` aceita
+    `str` ou um nó já recortado (ex.: uma `<tr>`)."""
+    state = dom.campos_hidden(html)
     if "__OSVSTATE" not in state:
         raise PostbackError(
             f"{path or 'a página'} não trouxe __OSVSTATE (sessão caiu?). "
@@ -70,19 +56,18 @@ def targets(html, *, incluir_deprecated=False):
 
     Devolve uma lista de dicts:
     {texto, target, arg, mecanismo, oculto, deprecated}
+
+    `html` aceita `str` ou um nó já recortado (ex.: uma `<tr>`).
     """
     out = []
-    for m in _ANCHOR.finditer(html):
-        attrs, inner = m.group(1), m.group(2)
-        texto = clean_text(inner)
+    for a in dom.ancoras(html):
+        texto = dom.texto(a)
         if not texto:
             continue
 
         target = arg = mecanismo = None
-        href = _HREF.search(attrs)
-        onclick = _ONCLICK.search(attrs)
-        href_val = _html.unescape(href.group(1)) if href else ""
-        onclick_val = _html.unescape(onclick.group(1)) if onclick else ""
+        href_val = dom.attr(a, "href")
+        onclick_val = dom.attr(a, "onclick")
 
         dp = _DOPOSTBACK.search(href_val) or _DOPOSTBACK.search(onclick_val)
         if dp:
@@ -95,8 +80,7 @@ def targets(html, *, incluir_deprecated=False):
         if target is None:
             continue
 
-        style = _STYLE.search(attrs)
-        oculto = bool(style and "display:none" in style.group(1).replace(" ", ""))
+        oculto = dom.oculto(a)
         deprecated = "deprecated" in texto.lower()
         if deprecated and not incluir_deprecated:
             continue

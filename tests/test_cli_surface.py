@@ -1,27 +1,19 @@
 """Congela a superfície inteira da CLI (comandos, flags, tipos, defaults,
-help, ordem) contra um golden. Ver tests/tools/dump_surface.py para
-regenerar — nunca automaticamente a partir do pytest.
+help, ordem) contra um snapshot gerenciado pelo `syrupy` (`tests/
+__snapshots__/`). Pra regravar de propósito: `pytest --snapshot-update`.
 
 Reescrito na migração pra `typer`: `build_parser()` agora devolve um
 `click.Command` (via `typer.main.get_command`), não mais um
 `argparse.ArgumentParser` — os testes abaixo refletem sobre `cmd.commands`
 (um dict) em vez de `argparse._SubParsersAction`."""
 
-import json
-import os
-
 from nassaucli import endpoints
 from nassaucli.cli import build_parser
 from tests._surface import describe_parser
 
-GOLDEN = os.path.join(os.path.dirname(__file__), "golden", "cli_surface.json")
 
-
-def test_cli_surface_matches_golden():
-    got = describe_parser(build_parser())
-    with open(GOLDEN, encoding="utf-8") as fh:
-        want = json.load(fh)
-    assert got == want
+def test_cli_surface_matches_snapshot(snapshot):
+    assert describe_parser(build_parser()) == snapshot
 
 
 def test_screen_commands_cover_every_endpoints_entry():

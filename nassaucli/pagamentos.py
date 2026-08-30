@@ -32,16 +32,9 @@ pagamento de cartão de verdade, o que fica decididamente fora de escopo.
 Nenhum efeito colateral observado (as cobranças continuam iguais depois).
 """
 
-import re
-
-from nassaucli import extract, postback, textmatch
+from nassaucli import dom, postback, textmatch
 from nassaucli.constants import HOST_ALUNO
 from nassaucli.endpoints import get as get_screen
-
-_TABLE_APAGAR = re.compile(
-    r'<table\b[^>]*id="[^"]*wtTab_Apagar_table"[^>]*>.*?</table>', re.S
-)
-_TR = re.compile(r"<tr\b[^>]*>.*?</tr>", re.S)
 
 
 class PagamentosError(RuntimeError):
@@ -56,40 +49,52 @@ def _path():
     return get_screen("financeiro")["path"]
 
 
-def _linhas_apagar(html):
-    """As <tr> de corpo (sem o thead) da tabela "A pagar", na mesma ordem que
-    `nassau financeiro --table` mostra (1-based para quem chama)."""
-    m = _TABLE_APAGAR.search(html)
-    if not m:
+def _tabela_apagar(html):
+    tabela = dom.por_sufixo_de_id(html, "wtTab_Apagar_table", tag="table")
+    if tabela is None:
         raise PagamentosError(
             "Tabela \"A pagar\" não encontrada em LinkTelaPagamentos.aspx "
             "(a tela pode ter mudado)."
         )
-    trs = _TR.findall(m.group(0))
-    return trs[1:]  # a primeira é o <thead>
+    return tabela
+
+
+def _linhas_apagar(html):
+    """As <tr> de corpo (sem o thead) da tabela "A pagar", na mesma ordem que
+    `nassau financeiro --table` mostra (1-based para quem chama)."""
+    return dom.linhas_de_tabela(_tabela_apagar(html))[1:]  # a primeira é o thead
+
+
+def _valores(tr):
+    return [dom.texto(c) for c in dom.celulas_de_linha(tr)]
 
 
 def cobrancas(html):
-    """As cobranças da aba "A pagar", com índice 1-based para uso em `pix()`."""
-    linhas = _linhas_apagar(html)
-    tabela = extract.tables(_TABLE_APAGAR.search(html).group(0))
-    rows = tabela[0]["rows"] if tabela else []
+    """As cobranças da aba "A pagar", com índice 1-based para uso em `pix()`.
+
+    Um único parse da tabela (não dois sincronizados por índice): as linhas
+    de `_linhas_apagar` e as linhas usadas para montar o dict vêm da mesma
+    árvore."""
+    todas = dom.linhas_de_tabela(_tabela_apagar(html))
+    if len(todas) < 2:
+        return []
+    headers = _valores(todas[0])
     return [
-        {"indice": i, **(rows[i - 1] if i - 1 < len(rows) else {})}
-        for i in range(1, len(linhas) + 1)
+        {"indice": i, **dom.dict_from_row(headers, _valores(tr))}
+        for i, tr in enumerate(todas[1:], start=1)
     ]
 
 
 def _extrair_codigo_pix(html):
     # O valor em si vem num <input>/<span> cujo id termina em wtCopiaCodPIX;
     # não hardcoda o id completo (muda por deploy), só o sufixo estável.
-    m = re.search(
-        r'id="[^"]*wtCopiaCodPIX"[^>]*(?:value="([^"]*)"|>([^<]*)<)', html
-    )
-    if not m:
+    no = dom.por_sufixo_de_id(html, "wtCopiaCodPIX")
+    if no is None:
         return None
-    valor = m.group(1) if m.group(1) is not None else m.group(2)
-    return extract.clean_text(valor) or None
+    bruto = no.attributes.get("value")  # <input value=…> — distingue de "" real
+    if bruto is None:
+        bruto = dom.texto(no)  # <span>…</span>
+    return dom.normalizar(bruto) or None
 
 
 def pix(portal, html, indice, *, confirmar=False):

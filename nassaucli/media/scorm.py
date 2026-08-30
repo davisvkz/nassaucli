@@ -18,22 +18,24 @@ import os
 import re
 from urllib.parse import urljoin
 
+from nassaucli import dom
+
 _SCORM_HOST = "serconnect.sereducacional.com"
-_SCORM_IFRAME_RE = re.compile(r'src=["\'](/api/scorms/[^"\']+/play/)([^"\']*)["\']')
 _SCORM_ASSET_EXT = (
     "html", "htm", "css", "js", "json", "xml", "txt",
     "png", "jpg", "jpeg", "gif", "svg", "webp", "ico",
     "woff", "woff2", "ttf", "eot", "otf",
     "mp3", "mp4", "ogg", "wav", "m4a",
 )
-_SCORM_ATTR_RE = re.compile(r'''(?:src|href)\s*=\s*["']([^"'#?]+)["']''', re.I)
+# Regex de CSS/JS — rodam sobre o CONTEÚDO de <style>/<script> (via
+# `_refs_html`) ou sobre arquivos .css/.js de verdade (via `_refs_texto`);
+# nenhuma das duas é HTML.
 _SCORM_CSS_URL_RE = re.compile(r'''url\(\s*["']?([^"')#?]+)["']?\s*\)''', re.I)
 _SCORM_QUOTED_RE = re.compile(
     r'''["']([A-Za-z0-9_.\-/]+\.(?:%s))["']''' % "|".join(_SCORM_ASSET_EXT), re.I
 )
-# Nome de arquivo válido: exige terminar em extensão conhecida. `src=`/`href=`/
-# `url(...)` acertam texto livre (não só strings citadas), e minificadores
-# geram MUITO ruído com esses tokens (ex.: `n.href=this._sourceMapURL`,
+# Nome de arquivo válido: exige terminar em extensão conhecida. Minificadores
+# geram MUITO ruído em atributos/strings soltas (ex.: `n.href=this._sourceMapURL`,
 # `t.url(e)` como chamada de função) — sem essa validação, o crawl grava
 # fragmentos de código como se fossem nomes de arquivo.
 _VALID_ASSET_NAME_RE = re.compile(r'^[^/]+\.(?:%s)$' % "|".join(_SCORM_ASSET_EXT), re.I)
@@ -42,15 +44,23 @@ _VALID_ASSET_NAME_RE = re.compile(r'^[^/]+\.(?:%s)$' % "|".join(_SCORM_ASSET_EXT
 def extract_scorm_package_base(launcher_html):
     """Da página de lançamento, extrai a URL base do pacote SCORM real
     (`/api/scorms/{package_uuid}/play/`) a partir do `<iframe src=...>`."""
-    m = _SCORM_IFRAME_RE.search(launcher_html)
-    if not m:
+    no = dom.um(launcher_html, "iframe[src]")
+    if no is None:
         raise RuntimeError("launcher SCORM sem <iframe> de conteúdo reconhecível")
-    return m.group(1)
+    src = dom.attr(no, "src")
+    base, _sep, _resto = src.partition("/play/")
+    return base + "/play/"
 
 
 def write_scorm_launcher(launcher_html, package_base, dest_dir, filename="abrir.html"):
     """Salva o HTML de lançamento com o `<iframe>` reapontado para o mirror
-    local (caminho relativo em vez da URL absoluta da API)."""
+    local (caminho relativo em vez da URL absoluta da API).
+
+    Deliberadamente `str.replace`, não DOM: reescrever o `src` via
+    `no.attrs[...]` e reserializar a árvore inteira normalizaria um HTML
+    alheio (o launcher SCORM, cheio de shim `window.API`) por um ganho nulo
+    — o `str.replace` já é exato o bastante (o alvo é a URL literal do
+    `<iframe>`, sempre entre aspas duplas)."""
     local_html = launcher_html.replace(f'"{package_base}', '"')
     dest_path = os.path.join(dest_dir, filename)
     os.makedirs(dest_dir, exist_ok=True)
@@ -59,19 +69,39 @@ def write_scorm_launcher(launcher_html, package_base, dest_dir, filename="abrir.
     return dest_path
 
 
-def _scorm_refs(text):
-    """Todas as referências relativas plausíveis num arquivo de texto do
-    pacote (HTML/CSS/JS): atributos `src`/`href`, `url(...)` do CSS, e
+def _ref_valida(ref):
+    ref = ref.strip()
+    if not ref or ref.startswith(("http://", "https://", "//", "data:", "javascript:")):
+        return None
+    return ref if _VALID_ASSET_NAME_RE.match(ref.rsplit("/", 1)[-1]) else None
+
+
+def _refs_texto(text):
+    """Referências relativas em conteúdo NÃO-HTML (arquivo .css/.js de
+    verdade, ou o corpo de um <style>/<script> inline): `url(...)` do CSS e
     strings citadas terminando em extensão conhecida (cobre JS minificado
     que referencia assets por string em vez de import estático)."""
     refs = set()
-    for rx in (_SCORM_ATTR_RE, _SCORM_CSS_URL_RE, _SCORM_QUOTED_RE):
+    for rx in (_SCORM_CSS_URL_RE, _SCORM_QUOTED_RE):
         for m in rx.finditer(text):
-            ref = m.group(1).strip()
-            if not ref or ref.startswith(("http://", "https://", "//", "data:", "javascript:")):
-                continue
-            if _VALID_ASSET_NAME_RE.match(ref.rsplit("/", 1)[-1]):
+            ref = _ref_valida(m.group(1))
+            if ref:
                 refs.add(ref)
+    return refs
+
+
+def _refs_html(html):
+    """Referências relativas num documento HTML: atributos `[src]`/`[href]`
+    via DOM, mais `_refs_texto` aplicado só ao conteúdo de `<style>`/
+    `<script>` inline (CSS/JS embutido não é DOM)."""
+    tree = dom.parse(html, scripts=True)
+    refs = set()
+    for no in dom.todos(tree, "[src], [href]"):
+        ref = _ref_valida(dom.attr(no, "src") or dom.attr(no, "href"))
+        if ref:
+            refs.add(ref)
+    for no in dom.todos(tree, "style, script"):
+        refs |= _refs_texto(no.text(deep=True))
     return refs
 
 
@@ -97,7 +127,7 @@ def mirror_scorm(session, package_base, dest_dir,
             continue
         # Referência degenerada (ex.: "./", "..", uma pasta usada como prefixo
         # dinâmico em vez de um arquivo) — todo asset de verdade tem extensão
-        # conhecida (defesa redundante com o filtro de `_scorm_refs`).
+        # conhecida (defesa redundante com o filtro de `_ref_valida`).
         if not _VALID_ASSET_NAME_RE.match(rel.rsplit("/", 1)[-1]):
             continue
         visited.add(rel)
@@ -136,13 +166,17 @@ def mirror_scorm(session, package_base, dest_dir,
 
         itens.append({"path": rel, "skipped": skipped, "size": len(content)})
 
-        if rel.lower().endswith(_SCORM_ASSET_EXT[:6]):  # html/htm/css/js/json/xml
+        ext = rel.lower().rsplit(".", 1)[-1] if "." in rel else ""
+        if ext in _SCORM_ASSET_EXT[:6]:  # html/htm/css/js/json/xml
             try:
                 text = content.decode("utf-8", errors="ignore")
             except Exception:
                 text = ""
+            # html/htm têm marcação de verdade (DOM); css/js/json/xml são
+            # texto puro para efeito de referência (regex de CSS/JS).
+            refs = _refs_html(text) if ext in ("html", "htm") else _refs_texto(text)
             folder = os.path.dirname(rel)
-            for ref in _scorm_refs(text):
+            for ref in refs:
                 new_rel = os.path.normpath(os.path.join(folder, ref)).replace(os.sep, "/")
                 if new_rel not in visited:
                     queue.append(new_rel)

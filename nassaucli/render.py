@@ -15,8 +15,13 @@ um import circular. Isto se resolve quando `output.py` for aposentado.
 """
 
 import json
+import shutil
 import sys
 from typing import Any
+
+from rich import box as rich_box
+from rich.console import Console
+from rich.table import Table
 
 
 class JsonRenderer:
@@ -33,8 +38,16 @@ class JsonRenderer:
 
 
 class TableRenderer:
-    """Renderer.emit: tabela de texto; cai para JSON (silenciosamente) quando
-    os dados não são tabeláveis — mesma heurística de `_as_rows` de hoje."""
+    """Renderer.emit: tabela via `rich.table.Table`; cai para JSON
+    (silenciosamente) quando os dados não são tabeláveis — mesma heurística
+    de `_as_rows` de hoje.
+
+    Truncagem (`overflow="ellipsis"`) e medição de largura em células de
+    terminal (não em codepoints) vêm de graça do rich — o que o loop manual
+    anterior não fazia. A largura do `Console` é decidida explicitamente
+    (`_largura`): fora de um terminal (pipe, `capsys` de teste) NADA pode
+    encolher — o rich assume 80 colunas por padrão sem tty, o que
+    truncaria/derrubaria colunas mesmo em saída redirecionada."""
 
     def __init__(self, stream=None):
         self._stream = stream or sys.stdout
@@ -54,18 +67,20 @@ class TableRenderer:
             for k in row:
                 if k not in cols:
                     cols.append(k)
-        widths = {c: len(str(c)) for c in cols}
-        for row in rows:
-            for c in cols:
-                widths[c] = max(widths[c], len(self._cell(row.get(c))))
 
-        header = "  ".join(str(c).ljust(widths[c]) for c in cols)
-        self._stream.write(header + "\n")
-        self._stream.write("  ".join("-" * widths[c] for c in cols) + "\n")
+        table = Table(box=rich_box.SIMPLE_HEAD, pad_edge=False, show_edge=False)
+        for c in cols:
+            table.add_column(str(c), overflow="ellipsis", no_wrap=True)
         for row in rows:
-            self._stream.write(
-                "  ".join(self._cell(row.get(c)).ljust(widths[c]) for c in cols) + "\n"
-            )
+            table.add_row(*(self._cell(row.get(c)) for c in cols))
+
+        Console(file=self._stream, width=self._largura()).print(table)
+
+    def _largura(self) -> int:
+        if not self._stream.isatty():
+            # fora de tty (pipe, arquivo, capsys de teste): nunca trunca.
+            return 10_000
+        return max(shutil.get_terminal_size(fallback=(120, 24)).columns, 120)
 
     @staticmethod
     def _cell(v: Any) -> str:

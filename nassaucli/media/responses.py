@@ -6,6 +6,8 @@ postbacks de documentos/menu (que salvam o corpo já em memória)."""
 import re
 from urllib.parse import unquote
 
+from nassaucli import dom
+
 _FILENAME_STAR = re.compile(r"filename\*\s*=\s*[^']*''([^;]+)", re.I)
 _FILENAME = re.compile(r'filename\s*=\s*"?([^";]+)"?', re.I)
 _CT_EXT = {
@@ -14,13 +16,10 @@ _CT_EXT = {
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
 }
 
+# Regex de JS — window.open/location.href não são DOM.
 _JS_REDIRECT = (
     re.compile(r"window\.open\(\s*['\"]([^'\"]+)['\"]"),
     re.compile(r"location\.href\s*=\s*['\"]([^'\"]+)['\"]"),
-    re.compile(
-        r'<meta\b[^>]*http-equiv=["\']refresh["\'][^>]*content=["\'][^;]*;\s*url=([^"\']+)',
-        re.I,
-    ),
 )
 
 
@@ -57,6 +56,15 @@ def url_de_redirect_js(html):
         m = pat.search(html)
         if m:
             return m.group(1)
+    meta = next(
+        (m for m in dom.todos(html, "meta[http-equiv]")
+         if dom.attr(m, "http-equiv").lower() == "refresh"),
+        None,
+    )
+    if meta is not None:
+        _antes, _sep, url = dom.attr(meta, "content").partition("url=")
+        if url:
+            return url.strip()
     return None
 
 

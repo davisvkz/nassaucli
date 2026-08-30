@@ -6,75 +6,50 @@ como JSON. Três estratégias cobrem os screens observados:
 - `tables`   → grades <table> (ex.: matriz curricular em SobreOCurso).
 - `fields`   → pares <label>rótulo</label> + <input value> (ex.: MeusDados).
 - `text`     → texto visível limpo (fallback p/ dashboards baseados em divs).
+
+O parse em si vive em `nassaucli.dom` (selectolax/lexbor) — este módulo só
+decide QUAL estratégia aplicar e em que forma devolver o resultado.
 """
 
-import html as _html
-import re
+from nassaucli import dom
 
-_TAG = re.compile(r"<[^>]+>")
-_WS = re.compile(r"\s+")
-
-
-def _clean(s: str) -> str:
-    return _WS.sub(" ", _html.unescape(_TAG.sub("", s))).strip()
-
-
-# Alias público: `_clean` também é usado fora deste módulo (ex.: `postback.py`,
-# para limpar o texto visível de um <a> antes de casar com um rótulo).
+# Alias público: `_clean`/`clean_text` também é usado fora deste módulo
+# (ex.: `notificacoes.sino`, para limpar o texto visível de um delta OsAjax).
+_clean = dom.texto_de_html
 clean_text = _clean
 
 
 def page_title(html: str):
-    m = re.search(r"<title>\s*(.*?)\s*</title>", html, re.S)
-    return _clean(m.group(1)) if m else None
+    return dom.titulo(html)
 
 
 def tables(html: str):
     """Retorna lista de tabelas: {headers, rows} com rows como listas de células."""
-    out = []
-    for tb in re.findall(r"<table\b[^>]*>.*?</table>", html, re.S):
-        rows = []
-        for tr in re.findall(r"<tr\b[^>]*>(.*?)</tr>", tb, re.S):
-            cells = [_clean(c) for c in re.findall(r"<t[hd]\b[^>]*>(.*?)</t[hd]>", tr, re.S)]
-            if any(cells):
-                rows.append(cells)
-        if not rows:
-            continue
-        headers = rows[0]
-        body = [dict_from_row(headers, r) for r in rows[1:]] if len(rows) > 1 else []
-        out.append({"headers": headers, "rows": body or rows})
-    return out
+    return dom.tabelas(html)
 
 
 def dict_from_row(headers, row):
-    d = {}
-    for i, cell in enumerate(row):
-        key = headers[i] if i < len(headers) and headers[i] else f"col{i}"
-        d[key] = cell
-    return d
+    return dom.dict_from_row(headers, row)
 
 
 def fields(html: str):
     """Pareia cada <label> com o valor do <input> mais próximo depois dele."""
     result = {}
-    # Posições dos labels e inputs, para casar por ordem de aparição.
     tokens = []
-    for m in re.finditer(r"<label[^>]*>(.*?)</label>", html, re.S):
-        label = _clean(m.group(1))
-        if label:
-            tokens.append(("label", m.start(), label))
-    for m in re.finditer(r"<input\b[^>]*>", html):
-        tag = m.group(0)
-        typ = re.search(r'type=[\'"]([^\'"]*)', tag)
-        typ = typ.group(1).lower() if typ else "text"
-        if typ in ("hidden", "submit", "button", "checkbox", "radio", "image"):
-            continue
-        val = re.search(r'value=[\'"]([^\'"]*)', tag)
-        tokens.append(("input", m.start(), _html.unescape(val.group(1)) if val else ""))
-    tokens.sort(key=lambda t: t[1])
+    root = dom.raiz(html)
+    for no in root.traverse(include_text=False):
+        if no.tag == "label":
+            label = dom.texto(no)
+            if label:
+                tokens.append(("label", label))
+        elif no.tag == "input":
+            typ = dom.attr(no, "type", "text").lower()
+            if typ in ("hidden", "submit", "button", "checkbox", "radio", "image"):
+                continue
+            tokens.append(("input", dom.attr(no, "value")))
 
     pending = None
-    for kind, _pos, payload in tokens:
+    for kind, payload in tokens:
         if kind == "label":
             pending = payload
         elif kind == "input" and pending is not None:
@@ -86,9 +61,7 @@ def fields(html: str):
 
 
 def visible_text(html: str, limit: int = 8000):
-    body = re.sub(r"<script\b.*?</script>", " ", html, flags=re.S | re.I)
-    body = re.sub(r"<style\b.*?</style>", " ", body, flags=re.S | re.I)
-    text = _clean(body)
+    text = dom.texto(html)
     if len(text) > limit:
         text = text[:limit] + " …[truncado]"
     return text
