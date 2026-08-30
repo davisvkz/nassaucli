@@ -60,3 +60,22 @@ def test_abrir_wraps_postbackerror_as_menuerror():
     client = FakeClient(transcript=[FakeResponse(text=HOME_COM_MEUS_DOCUMENTOS)])
     with pytest.raises(menu_mod.MenuError):
         menu_mod.abrir(client, "Rótulo Inexistente", confirmar=False)
+
+
+def test_abrir_follows_js_redirect_when_response_is_not_a_download(tmp_path):
+    """Fase 5.1: antes desta mudança, `abrir` caía direto no `extract` (tipo
+    "html") quando a resposta não era um arquivo — mesmo quando o corpo só
+    apontava, via JS, pro arquivo real (o padrão que `documentos.baixar`/
+    `estagios.baixar_guia` já seguiam)."""
+    resp_redirect = FakeResponse(
+        text='<script>window.open("https://x/final.pdf")</script>',
+        headers={"content-type": "text/html"},
+        url="https://x/intermediaria",
+    )
+    resp_pdf = FakeResponse(headers={"content-type": "application/pdf"}, content=b"%PDF-1.4")
+    client = FakeClient(
+        transcript=[FakeResponse(text=HOME_COM_MEUS_DOCUMENTOS), resp_redirect, resp_pdf],
+    )
+    info = menu_mod.abrir(client, "Meus documentos", saida=str(tmp_path), confirmar=False)
+    assert info["tipo"] == "download"
+    assert (tmp_path / info["nome"]).read_bytes() == b"%PDF-1.4"

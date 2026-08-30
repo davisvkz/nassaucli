@@ -30,6 +30,8 @@ Ainda confirmado como AJAX puro sem workaround, este sim sem candidato certo:
   `?Busca=`/`?q=`) — não há o que buscar, mesmo com o transporte certo.
 """
 
+import os
+
 from nassaucli import extract, media, postback, textmatch
 from nassaucli.constants import HOST_ALUNO
 from nassaucli.constants import MEU_CURSO_PATH as MENU_PATH
@@ -111,6 +113,18 @@ def abrir(portal, rotulo, *, saida="./menu", confirmar=False):
     if media.is_download(resp):
         info = media.save_response(resp, saida, fallback=media.safe_name(rotulo))
         info["tipo"] = "download"
+        return info
+
+    # Alinhado com documentos.baixar/estagios.baixar_guia: a resposta pode
+    # ser HTML que só aponta pro arquivo real via redirect client-side
+    # (window.open/location.href/meta refresh) — sem isto, esses itens
+    # sempre caíam direto no `extract` como se fossem uma tela de navegação.
+    url = media.url_de_redirect_js(resp.text)
+    if url:
+        dest_path = os.path.join(saida, media.safe_name(rotulo))
+        info = media.download(url, dest_path, client=portal)
+        info["tipo"] = "download"
+        info["nome"] = os.path.basename(dest_path)
         return info
 
     data = extract.extract(resp.text, strategy="auto")
