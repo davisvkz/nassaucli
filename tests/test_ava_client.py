@@ -1,7 +1,7 @@
 """`ava.AVA`: `api_get` (retry com re-prime), `has_ava_cookie`,
-`trocar_disciplina` — usando um `Portal`-símile mínimo com `client.raw_session`
-falsificado (o mesmo acessor público que o código de produção usa desde o
-passo 12 da migração)."""
+`trocar_disciplina` — usando um `Portal`-símile mínimo com `.raw_session`
+falsificado (o mesmo acessor público que `Portal.raw_session` delega e que o
+código de produção usa)."""
 
 import pytest
 import tenacity
@@ -28,6 +28,10 @@ class _FakePortal:
     def __init__(self, session):
         self.account = None
         self.client = _FakeAvaClient(session)
+
+    @property
+    def raw_session(self):
+        return self.client.raw_session
 
 
 @pytest.fixture(autouse=True)

@@ -19,10 +19,9 @@ from nassaucli import ava_download
 from nassaucli import disciplinas as disc_mod
 from nassaucli.cli import errors as policies
 from nassaucli.cli.params import Account, Table
-from nassaucli.cli.runtime import NassauCommand, OrderedGroup, policy
+from nassaucli.cli.runtime import NassauCommand, OrderedGroup, Result, policy
 from nassaucli.errors import CliError
 from nassaucli.infra.storage import session_store
-from nassaucli.output import emit
 
 
 def _ava(ctx):
@@ -353,7 +352,7 @@ def register(app: typer.Typer) -> None:
                 raise CliError("--unidade não faz sentido com --todas-disciplinas.", 2)
             return _baixar_todas(
                 ctx, disciplina=disciplina, paginas=paginas, pausa=pausa, tipo=tipo,
-                saida=saida, quality=quality, table=table,
+                saida=saida, quality=quality,
             )
 
         ava = _ava(ctx)
@@ -365,7 +364,7 @@ def register(app: typer.Typer) -> None:
         )
 
 
-def _baixar_todas(ctx, *, disciplina, paginas, pausa, tipo, saida, quality, table) -> int:
+def _baixar_todas(ctx, *, disciplina, paginas, pausa, tipo, saida, quality) -> Result:
     ava = _ava(ctx)
     linhas = disc_mod.listar(ava.portal, max_paginas=paginas, pausa=pausa)
     if not linhas:
@@ -406,6 +405,5 @@ def _baixar_todas(ctx, *, disciplina, paginas, pausa, tipo, saida, quality, tabl
         resumo.append(item)
         time.sleep(pausa)
 
-    emit({"disciplinas": len(nomes), "falhas": falhas, "saida": saida, "resultado": resumo},
-         table=table)
-    return 0 if falhas == 0 else 4
+    payload = {"disciplinas": len(nomes), "falhas": falhas, "saida": saida, "resultado": resumo}
+    return Result(payload, code=0 if falhas == 0 else 4)

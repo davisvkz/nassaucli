@@ -25,6 +25,15 @@ class Portal:
             )
         self.client = Client(cookies=sess["cookies"], host=host)
 
+    @property
+    def raw_session(self):
+        """Delega pro `Client.raw_session` interno — evita que quem quer
+        falar direto com um host fora do portal (AVA, mirror de SCORM,
+        download) precise alcançar `portal.client.raw_session` (Lei de
+        Demeter: dois pontos, e conhecimento da estrutura interna do
+        `Portal`)."""
+        return self.client.raw_session
+
     def _persist(self):
         if self.account and self.account != "env":
             session.update_cookies(self.account, self.client.get_cookies())
@@ -39,7 +48,3 @@ class Portal:
                                 headers=headers, timeout=timeout)
         self._persist()
         return resp
-
-
-def get_client(account: Optional[str] = None, host: str = DEFAULT_HOST) -> Portal:
-    return Portal(account=account, host=host)

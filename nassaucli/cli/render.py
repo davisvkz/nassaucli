@@ -1,17 +1,16 @@
 """Renderizadores de saída: JSON por padrão, tabela com --table.
 
-Extraído de `nassaucli/output.py` (que agora é um shim fino sobre este
-módulo) como parte da migração para a arquitetura em camadas — as classes
-aqui implementam os protocolos `Renderer`/`ErrorSink` que o composition root
-(Container, a introduzir num passo posterior) vai injetar nos handlers.
+Implementam `ports.Renderer`/`ports.ErrorSink` — o composition root
+(`cli.container.Container`) os injeta nos handlers via `.renderer`/
+`.error_sink`, e `NassauCommand.invoke` (`cli/runtime.py`) é quem chama.
 
-Fica no nível superior do pacote, e não em `nassaucli/cli/`, de propósito:
-`nassaucli/commands/*.py` importa `nassaucli.output` diretamente (sem passar
-por `nassaucli.cli`), e `nassaucli.output` precisa importar este módulo. Se
-ele morasse em `nassaucli.cli.render`, importar `nassaucli.output` de forma
-isolada disparia a inicialização do pacote `nassaucli.cli` (que importa
-`commands/*`, que importa `nassaucli.output` de volta, ainda incompleto) —
-um import circular. Isto se resolve quando `output.py` for aposentado.
+Morava em `nassaucli/render.py` (nível superior do pacote) enquanto
+`nassaucli/output.py` existia: `nassaucli/commands/*.py` importava
+`nassaucli.output` diretamente sem passar por `nassaucli.cli`, e se este
+módulo morasse aqui, aquele import isolado dispararia a inicialização do
+pacote `nassaucli.cli` (que importa `commands/*` de volta, ainda
+incompleto) — um import circular. Com `output.py` aposentado, o módulo
+mudou para onde sempre devia estar.
 """
 
 import json
@@ -26,8 +25,8 @@ from rich.table import Table
 
 class JsonRenderer:
     """Renderer.emit: `json.dump(..., indent=2, ensure_ascii=False,
-    default=str)` — idêntico ao `emit()` de hoje, inclusive o `default=str`
-    silencioso para tipos não serializáveis (datas, etc.)."""
+    default=str)` — o `default=str` é silencioso de propósito, para tipos
+    não serializáveis (datas, etc.)."""
 
     def __init__(self, stream=None):
         self._stream = stream or sys.stdout
@@ -43,11 +42,11 @@ class TableRenderer:
     de `_as_rows` de hoje.
 
     Truncagem (`overflow="ellipsis"`) e medição de largura em células de
-    terminal (não em codepoints) vêm de graça do rich — o que o loop manual
-    anterior não fazia. A largura do `Console` é decidida explicitamente
-    (`_largura`): fora de um terminal (pipe, `capsys` de teste) NADA pode
-    encolher — o rich assume 80 colunas por padrão sem tty, o que
-    truncaria/derrubaria colunas mesmo em saída redirecionada."""
+    terminal (não em codepoints) vêm de graça do rich. A largura do
+    `Console` é decidida explicitamente (`_largura`): fora de um terminal
+    (pipe, `capsys` de teste) NADA pode encolher — o rich assume 80 colunas
+    por padrão sem tty, o que truncaria/derrubaria colunas mesmo em saída
+    redirecionada."""
 
     def __init__(self, stream=None):
         self._stream = stream or sys.stdout
@@ -117,6 +116,6 @@ class JsonErrorSink:
 
 
 def renderer_for(table: bool):
-    """Fábrica usada pelo shim `output.emit()`: escolhe o Renderer certo
+    """Fábrica usada por `Container.renderer`: escolhe o Renderer certo
     conforme a flag `--table`."""
     return TableRenderer() if table else JsonRenderer()

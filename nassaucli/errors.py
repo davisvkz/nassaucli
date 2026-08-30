@@ -2,12 +2,11 @@
 precisa levantar diretamente. `ConfirmacaoNecessaria`/`exigir_confirmacao`: o
 portão comum das ações mutantes do projeto.
 
-Ficam no nível superior do pacote, não em `nassaucli/cli/errors.py`, pelo
-mesmo motivo de `nassaucli/render.py`: um handler de `nassaucli/commands/*.py`
-importando de `nassaucli.cli.errors` disparia a inicialização do pacote
-`nassaucli.cli` (que importa `nassaucli.commands.*` de volta, ainda
-incompleto) — um import circular real. `nassaucli.cli.errors` reexporta as
-classes usadas em `ErrorPolicy`.
+Ficam no nível superior do pacote, não em `nassaucli/cli/errors.py`: um
+handler de `nassaucli/commands/*.py` importando de `nassaucli.cli.errors`
+disparia a inicialização do pacote `nassaucli.cli` (que importa
+`nassaucli.commands.*` de volta, ainda incompleto) — um import circular
+real. `nassaucli.cli.errors` reexporta as classes usadas em `ErrorPolicy`.
 """
 
 from nassaucli.ava import AVAError

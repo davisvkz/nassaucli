@@ -181,7 +181,7 @@ class AVA:
         """
         if self._primed and not force:
             return
-        s = self.portal.client.raw_session
+        s = self.portal.raw_session
         try:
             sso.establish(s)
         except sso.CredentialFormError as exc:
@@ -242,7 +242,7 @@ class AVA:
     def has_ava_cookie(self):
         return any(
             c.name == "ubiqua-access-token"
-            for c in self.portal.client.raw_session.cookies.jar
+            for c in self.portal.raw_session.cookies.jar
         )
 
     # --- API de conteúdo ---
@@ -259,7 +259,7 @@ class AVA:
         `wait` é injetável (ex.: `tenacity.wait_none()`) para os testes não
         dormirem de verdade.
         """
-        s = self.portal.client.raw_session
+        s = self.portal.raw_session
         headers = {
             "Accept": "application/json, text/plain, */*",
             "Referer": f"https://{AVA_HOST}/home",
@@ -434,7 +434,7 @@ class AVA:
         aponta para o pacote real em `/api/scorms/{package_uuid}/play/...`.
         """
         self.prime()
-        s = self.portal.client.raw_session
+        s = self.portal.raw_session
         url = f"https://{AVA_HOST}{SCORM_PLAY_PATH.format(uuid=scorm_uuid)}"
         r = s.get(url, params={"source": "library"}, headers={
             "Referer": f"https://{AVA_HOST}/home",

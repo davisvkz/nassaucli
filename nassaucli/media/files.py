@@ -93,16 +93,20 @@ def salvar_ou_seguir_redirect(
     Se nenhum dos dois, levanta `erro(mensagem)` (a exceção de domínio de
     quem chamou; este módulo não conhece `DocumentoError`/`EstagioError`).
 
-    Recebe `portal` (não `portal.client` já resolvido): só o ramo de redirect
-    precisa de `.client`, e alguns testes passam um `FakeClient` cru — sem
-    `.client` — exatamente para o ramo de download direto; resolver
-    `portal.client` cedo quebraria isso mesmo sem usá-lo."""
+    Recebe `portal`, não algo já resolvido: só o ramo de redirect precisa de
+    `.raw_session` (via `download`), e alguns testes passam um `FakeClient`
+    cru — que TEM `.raw_session` (herdado de `Client`) mas não `.client` —
+    exatamente para o ramo de download direto; resolver `portal.client` cedo
+    quebraria isso mesmo sem usá-lo. `download(client=portal)` funciona nos
+    dois casos: `Portal.raw_session` delega pro `Client` interno, e um
+    `Client`/`FakeClient` passado direto como `portal` já tem `.raw_session`
+    de si mesmo."""
     if is_download(resp):
         return save_response_as(resp, dest_path)
     url = url_de_redirect_js(resp.text)
     if not url:
         raise erro(mensagem)
-    return download(url, dest_path, client=portal.client)
+    return download(url, dest_path, client=portal)
 
 
 def save_response(resp, dest_dir, fallback="documento"):

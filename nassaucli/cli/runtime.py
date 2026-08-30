@@ -18,13 +18,12 @@ nas duas variantes.
 """
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Tuple
 
 import typer.core
 
 from nassaucli.cli.container import Container
-from nassaucli.cli.errors import GENERIC, CliError
-from nassaucli.output import emit, error
+from nassaucli.cli.errors import GENERIC, CliError, ErrorPolicy
 
 
 @dataclass(frozen=True)
@@ -44,6 +43,20 @@ class Result:
     @classmethod
     def of(cls, value: Any) -> "Result":
         return value if isinstance(value, cls) else cls(value)
+
+
+def traduzir_excecao(exc: Exception, pol: ErrorPolicy) -> Tuple[str, int]:
+    """(mensagem, exit code) para `exc` segundo `pol` — a ladder que
+    `NassauCommand.invoke` usa depois de `BrokenPipeError`/`KeyboardInterrupt`,
+    extraída para ser reusada por `accounts_default` (callback de GRUPO, que
+    não passa por `NassauCommand.invoke`, então tinha essa mesma lógica
+    reimplementada à mão em `auth_cmds.py`)."""
+    if isinstance(exc, CliError):
+        return str(exc), exc.code
+    hit = pol.match(exc)
+    if hit is None:
+        return f"{type(exc).__name__}: {exc}", 1
+    return hit.message(exc), hit.code
 
 
 def policy(p):
@@ -81,20 +94,12 @@ class NassauCommand(typer.core.TyperCommand):
             return 0
         except KeyboardInterrupt:
             return 130
-        except CliError as exc:
-            return error(str(exc), exc.code)
-        except Exception as exc:  # rede/parse inesperados
-            hit = pol.match(exc)
-            if hit is None:
-                return error(f"{type(exc).__name__}: {exc}", 1)
-            return error(hit.message(exc), hit.code)
-
-        # Handler "estilo antigo" (ainda em migração): já chamou emit()/error()
-        # sozinho e devolveu o exit code diretamente — nada mais a fazer.
-        if isinstance(outcome, int):
-            return outcome
+        except Exception as exc:  # CliError e rede/parse inesperados
+            mensagem, code = traduzir_excecao(exc, pol)
+            ctx.obj.error_sink.fail(mensagem)
+            return code
 
         result = Result.of(outcome)
         if result.emit:
-            emit(result.payload, table=table)
+            ctx.obj.renderer.emit(result.payload)
         return result.code

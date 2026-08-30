@@ -6,21 +6,23 @@ Recebe `account`/`table` diretos (não mais um `argparse.Namespace`) — desde
 a migração para `typer`, é `NassauCommand.invoke` (em `cli/runtime.py`) quem
 lê os dois flags já parseados e constrói isto uma vez por comando.
 
-Escopo deste passo: só o que os handlers de hoje realmente usam —
-`.portal()` (substitui `auth.get_client`) e `.build_client()` (substitui a
-construção direta de `transport.Client` em `auth_cmds._probe`). Um
-`SessionFactory`/`Portal` protocol formal, `.ava()`, `.scorm_mirror()` etc.
-ficam para quando os colaboradores que eles injetariam existirem de fato
-(as fases de `domain`/`infra` mais à frente no plano) — inventá-los agora
-seria abstração especulativa sem consumidor.
+`.renderer`/`.error_sink` implementam `ports.Renderer`/`ports.ErrorSink` — é
+o que `NassauCommand.invoke` usa pra emitir sucesso/erro, fechando a
+migração que `nassaucli/output.py` (agora apagado) segurava como shim.
+`.portal()` substitui `auth.get_client`; `.build_client()` substitui a
+construção direta de `transport.Client` em `auth_cmds._probe`. Um
+`.ava()`/`.scorm_mirror()` etc. ficam para quando os colaboradores que eles
+injetariam existirem de fato — inventá-los agora seria abstração
+especulativa sem consumidor.
 """
 
 from dataclasses import dataclass, field
 from typing import Dict, Optional, Tuple
 
+from nassaucli.cli.render import JsonErrorSink, renderer_for
 from nassaucli.constants import DEFAULT_HOST
 from nassaucli.infra.http.portal import Portal
-from nassaucli.render import renderer_for
+from nassaucli.ports import ErrorSink, PortalLike, Renderer
 
 
 @dataclass
@@ -31,10 +33,14 @@ class Container:
     _screen_param_cache: Dict[Optional[str], Dict[str, str]] = field(default_factory=dict)
 
     @property
-    def renderer(self):
+    def renderer(self) -> Renderer:
         return renderer_for(bool(self.table))
 
-    def portal(self, host: str = DEFAULT_HOST) -> Portal:
+    @property
+    def error_sink(self) -> ErrorSink:
+        return JsonErrorSink()
+
+    def portal(self, host: str = DEFAULT_HOST) -> PortalLike:
         """Substitui `auth.get_client(account, host=host)`. Memoizado
         por (account, host): duas chamadas do mesmo handler para o mesmo
         host reusam a mesma sessão em vez de reconstruir o Client."""

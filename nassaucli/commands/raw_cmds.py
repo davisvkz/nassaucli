@@ -12,7 +12,6 @@ from nassaucli.cli.params import Account, Table
 from nassaucli.cli.runtime import NassauCommand, OrderedGroup, policy
 from nassaucli.constants import DEFAULT_HOST, HOST_SEREDUC
 from nassaucli.errors import CliError
-from nassaucli.output import emit
 
 
 def _load_data(data_arg):
@@ -26,15 +25,16 @@ def _load_data(data_arg):
     return json.loads(data_arg)
 
 
-def _render(resp, table):
+def _payload(resp):
+    """O corpo a emitir para uma resposta bruta: JSON quando o content-type
+    promete e o corpo de fato decodifica; senão status/url/texto crus."""
     ct = (resp.headers.get("content-type") or "").lower()
     if "application/json" in ct:
         try:
-            emit(resp.json(), table=table)
-            return
+            return resp.json()
         except ValueError:
             pass
-    emit({"status": resp.status_code, "url": str(resp.url), "text": resp.text}, table=table)
+    return {"status": resp.status_code, "url": str(resp.url), "text": resp.text}
 
 
 def register(app: typer.Typer) -> None:
@@ -54,11 +54,10 @@ def register(app: typer.Typer) -> None:
         ),
         account: Account = None,
         table: Table = False,
-    ) -> int:
+    ):
         portal = ctx.obj.portal(host=host)
         resp = portal.get(path)
-        _render(resp, table)
-        return 0
+        return _payload(resp)
 
     @raw.command("post", cls=NassauCommand, help="POST JSON em um path.")
     @policy(policies.RAW)
@@ -71,15 +70,14 @@ def register(app: typer.Typer) -> None:
         ),
         account: Account = None,
         table: Table = False,
-    ) -> int:
+    ):
         try:
             body = _load_data(data)
         except (ValueError, OSError) as exc:
             raise CliError(f"--data inválido: {exc}", 2) from exc
         portal = ctx.obj.portal(host=host)
         resp = portal.post(path, json_body=body)
-        _render(resp, table)
-        return 0
+        return _payload(resp)
 
     @raw.command("screenservice", cls=NassauCommand, help="Chama um screenservice OutSystems.")
     @policy(policies.RAW)
@@ -104,7 +102,7 @@ def register(app: typer.Typer) -> None:
         ),
         account: Account = None,
         table: Table = False,
-    ) -> int:
+    ):
         parts = [p for p in ref.split("/") if p]
         if len(parts) < 3:
             raise CliError("Ref deve ser <Module>/<Block>/<Action>", 2)
@@ -133,5 +131,4 @@ def register(app: typer.Typer) -> None:
 
         portal = ctx.obj.portal(host=host)
         resp = portal.post(path, json_body=envelope, headers=headers)
-        _render(resp, table)
-        return 0
+        return _payload(resp)

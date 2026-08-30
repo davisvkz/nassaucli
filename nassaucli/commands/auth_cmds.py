@@ -7,14 +7,15 @@ from typing import Optional
 import typer
 
 from nassaucli.cli import errors as policies
+from nassaucli.cli.container import Container
+from nassaucli.cli.errors import GENERIC
 from nassaucli.cli.params import Account, Table
-from nassaucli.cli.runtime import NassauCommand, policy
+from nassaucli.cli.runtime import NassauCommand, Result, policy, traduzir_excecao
 from nassaucli.constants import DEFAULT_HOST
 from nassaucli.errors import CliError
 from nassaucli.infra.cookies.browser import extract
 from nassaucli.infra.http.client import AuthExpiredError
 from nassaucli.infra.storage import session_store as session
-from nassaucli.output import emit
 
 # Endpoint autenticado usado para validar/estabelecer a sessão (dispara o SSO).
 VALIDATE_PATH = "/IdPRouter/SelectCourse.aspx"
@@ -121,13 +122,12 @@ def register(app: typer.Typer) -> None:
         }
 
     @app.command("logout", cls=NassauCommand, help="Remove a sessão salva de uma conta.")
-    def logout(ctx: typer.Context, account: Account = None, table: Table = False) -> int:
+    def logout(ctx: typer.Context, account: Account = None, table: Table = False):
         acc = account or session.active_account()
         if not acc:
             raise CliError("Nenhuma conta para remover.", 1)
         ok = session.delete_session(acc)
-        emit({"ok": ok, "account": acc}, table=table)
-        return 0 if ok else 1
+        return Result({"ok": ok, "account": acc}, code=0 if ok else 1)
 
     accounts_app = typer.Typer(
         add_completion=False, pretty_exceptions_enable=False,
@@ -139,26 +139,26 @@ def register(app: typer.Typer) -> None:
     @accounts_app.callback(invoke_without_command=True)
     def accounts_default(ctx: typer.Context, account: Account = None, table: Table = False):
         # Réplica do truque `handler=None` do registry apagado: `nassau
-        # accounts` sem subcomando se comporta como `accounts list` — mas
-        # o callback de um Group não passa pelo NassauCommand.invoke, então
-        # o mapeamento exceção/emit é feito à mão aqui mesmo — a mesma
-        # ladder de `NassauCommand.invoke`, com GENERIC (sem regras de
-        # domínio: `accounts` nunca teve `ErrorPolicy` própria).
+        # accounts` sem subcomando se comporta como `accounts list` — mas o
+        # callback de um Group não passa por `NassauCommand.invoke`, então
+        # monta o próprio Container e usa `traduzir_excecao` (a mesma ladder
+        # de exceção de `NassauCommand.invoke`, extraída pra cá) em vez de
+        # reimplementá-la à mão; GENERIC porque `accounts` nunca teve
+        # `ErrorPolicy` própria.
         if ctx.invoked_subcommand is not None:
             return
+        ctx.obj = Container(account=account, table=table)
         try:
             payload = session.list_accounts()
         except BrokenPipeError:
             raise typer.Exit(0) from None
         except KeyboardInterrupt:
             raise typer.Exit(130) from None
-        except CliError as exc:
-            from nassaucli.output import error
-            raise typer.Exit(error(str(exc), exc.code)) from None
-        except Exception as exc:  # catch-all genérico, igual ao de NassauCommand.invoke
-            from nassaucli.output import error
-            raise typer.Exit(error(f"{type(exc).__name__}: {exc}", 1)) from None
-        emit(payload, table=table)
+        except Exception as exc:
+            mensagem, code = traduzir_excecao(exc, GENERIC)
+            ctx.obj.error_sink.fail(mensagem)
+            raise typer.Exit(code) from None
+        ctx.obj.renderer.emit(payload)
         raise typer.Exit(0)
 
     @accounts_app.command("list", cls=NassauCommand, help="Lista contas salvas.")
