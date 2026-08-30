@@ -7,13 +7,9 @@ dispatch de CLI. Este módulo não sabe nada de argparse/Context; recebe um
 
 import os
 import sys
-from urllib.parse import urlparse
 
-from nassaucli import ava as ava_mod
-from nassaucli import dom, media
+from nassaucli import ava_disciplina, ava_tree, dom, media
 from nassaucli.errors import UnidadeNaoEncontrada
-
-_VIDEO_HOSTS = ("spalla", "liquidplatform.com")
 
 
 def baixar_disciplina(ava, disc, *, unidade=None, tipo="todos", saida="./aulas",
@@ -22,7 +18,7 @@ def baixar_disciplina(ava, disc, *, unidade=None, tipo="todos", saida="./aulas",
     disc_name = media.safe_name(disc.get("name"), "disciplina")
     out_root = os.path.join(saida, disc_name)
 
-    all_units = ava_mod.iter_units(disc)
+    all_units = ava_tree.iter_units(disc)
     if unidade:
         units = [u for u in all_units if u["uuid"] == unidade]
         if not units:
@@ -33,9 +29,24 @@ def baixar_disciplina(ava, disc, *, unidade=None, tipo="todos", saida="./aulas",
     want_video = tipo in ("video", "todos")
     want_file = tipo in ("arquivo", "todos")
     want_scorm = tipo in ("scorm", "todos")
-    leaves = ava_mod.iter_leaves(disc)
+    leaves = ava_tree.iter_leaves(disc)
     results = []
     esperado_uuid, marca = disc.get("uuid"), ava.primes
+
+    def _guard():
+        nonlocal marca
+        marca = ava_disciplina.guardar_disciplina(ava, esperado_uuid, marca)
+
+    def _por_tipo(tipo_leaf, unit_uuid, dest_dir, baixar):
+        """Baixa toda folha de `tipo_leaf` em `unit_uuid` (`None` = nível de
+        disciplina, fora de qualquer unidade), guardando a sessão antes de
+        cada uma. Fecha os 4 blocos quase idênticos que existiam aqui antes
+        (unidade/disciplina × FILES/PAGES)."""
+        for leaf in leaves:
+            if leaf["type"] != tipo_leaf or leaf.get("unit_uuid") != unit_uuid:
+                continue
+            _guard()
+            results.append(baixar(leaf, dest_dir))
 
     for u in units:
         unit = ava.unit(u["uuid"])
@@ -44,60 +55,33 @@ def baixar_disciplina(ava, disc, *, unidade=None, tipo="todos", saida="./aulas",
 
         if want_video:
             for v in unit.get("videos", []):
-                marca = _guard_disciplina(ava, esperado_uuid, marca)
+                _guard()
                 results.append(_dl_video(v, unit_dir, quality))
 
         if want_file:
-            for leaf in leaves:
-                if leaf["type"] == "FILES" and leaf.get("unit_uuid") == u["uuid"]:
-                    marca = _guard_disciplina(ava, esperado_uuid, marca)
-                    results.append(_dl_file(ava, leaf["uuid"], unit_dir))
+            _por_tipo("FILES", u["uuid"], unit_dir,
+                      lambda leaf, d: _dl_file(ava, leaf["uuid"], d))
 
         if want_video:
-            for leaf in leaves:
-                if leaf["type"] == "PAGES" and leaf.get("unit_uuid") == u["uuid"]:
-                    marca = _guard_disciplina(ava, esperado_uuid, marca)
-                    results.append(_dl_page(ava, leaf["uuid"], leaf.get("name"), unit_dir, quality))
+            _por_tipo("PAGES", u["uuid"], unit_dir,
+                      lambda leaf, d: _dl_page(ava, leaf["uuid"], leaf.get("name"), d, quality))
 
         if want_scorm and unit.get("scorm"):
-            marca = _guard_disciplina(ava, esperado_uuid, marca)
+            _guard()
             results.append(_dl_scorm(ava, unit["scorm"], unit_dir))
 
-    # Arquivos de nível de disciplina (fora de qualquer unidade).
+    # Arquivos/webaulas de nível de disciplina (fora de qualquer unidade).
     if want_file:
         mat_dir = os.path.join(out_root, "_material")
-        for leaf in leaves:
-            if leaf["type"] == "FILES" and not leaf.get("unit_uuid"):
-                marca = _guard_disciplina(ava, esperado_uuid, marca)
-                results.append(_dl_file(ava, leaf["uuid"], mat_dir))
+        _por_tipo("FILES", None, mat_dir, lambda leaf, d: _dl_file(ava, leaf["uuid"], d))
 
-    # Webaulas (PAGES) de nível de disciplina — gravações fora de qualquer unidade.
     if want_video:
         webaula_dir = os.path.join(out_root, "_webaulas")
-        for leaf in leaves:
-            if leaf["type"] == "PAGES" and not leaf.get("unit_uuid"):
-                marca = _guard_disciplina(ava, esperado_uuid, marca)
-                results.append(_dl_page(ava, leaf["uuid"], leaf.get("name"), webaula_dir, quality))
+        _por_tipo("PAGES", None, webaula_dir,
+                  lambda leaf, d: _dl_page(ava, leaf["uuid"], leaf.get("name"), d, quality))
 
     return {"disciplina": disc.get("name"), "uuid": disc.get("uuid"),
             "saida": out_root, "totais": _totais(results), "itens": results}
-
-
-def _guard_disciplina(ava, esperado_uuid, marca):
-    """Aborta se a sessão re-primou (drift) e a disciplina mudou no meio do
-    download. `api_get` re-prima sozinho quando um request falha
-    (`ava.py: api_get`), e um re-prime desfaz uma troca manual de disciplina —
-    detectamos pelo contador `ava.primes` (custo zero no caminho feliz)."""
-    if ava.primes == marca:
-        return marca
-    atual = (ava.discipline(light=True) or {}).get("uuid")
-    if esperado_uuid and atual and atual != esperado_uuid:
-        raise ava_mod.AVAError(
-            "A sessão do AVA trocou de disciplina no meio do download "
-            f"(esperado {esperado_uuid}, atual {atual}). Rode de novo — o "
-            "que já foi baixado é reaproveitado."
-        )
-    return ava.primes
 
 
 def _totais(itens):
@@ -151,8 +135,7 @@ def _dl_page(ava, uuid, name_hint, dest_dir, quality):
     if a is None:
         return {"tipo": "webaula", "name": name, "status": "sem link no corpo da página"}
     href = dom.attr(a, "href")
-    host = urlparse(href).netloc.lower()
-    if any(h in host for h in _VIDEO_HOSTS):
+    if media.e_host_de_video(href):
         video = {"name": page.get("name") or name_hint, "url": href}
         return _dl_video(video, dest_dir, quality)
     return {"tipo": "webaula", "name": name,

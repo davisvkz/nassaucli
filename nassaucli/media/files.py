@@ -2,8 +2,6 @@
 escrita atômica (`.part` + `os.replace`), pula o que já existe."""
 
 import os
-import shutil
-import subprocess
 
 from rich.console import Console
 from rich.progress import BarColumn, DownloadColumn, Progress, TextColumn, TimeRemainingColumn
@@ -150,19 +148,3 @@ class _Progresso:
     def __exit__(self, *exc_info):
         if self._rich is not None:
             self._rich.__exit__(*exc_info)
-
-
-def download_hls(m3u8_url, dest_path):
-    """Fallback via ffmpeg para HLS (quando não há MP4 direto)."""
-    if not shutil.which("ffmpeg"):
-        raise RuntimeError(
-            "Vídeo só disponível em HLS e o ffmpeg não está instalado. "
-            "Instale o ffmpeg para baixar este vídeo."
-        )
-    if os.path.exists(dest_path) and os.path.getsize(dest_path) > 0:
-        return {"skipped": True, "path": dest_path}
-    os.makedirs(os.path.dirname(dest_path) or ".", exist_ok=True)
-    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", m3u8_url,
-           "-c", "copy", "-bsf:a", "aac_adtstoasc", dest_path]
-    subprocess.run(cmd, check=True)
-    return {"skipped": False, "path": dest_path}

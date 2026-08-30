@@ -7,12 +7,25 @@ A página de embed expõe as URLs MP4 diretas em `cloudflare.cdn.spalla.io/vod/.
 (várias resoluções).
 """
 
+import os
+import shutil
+import subprocess
 from urllib.parse import parse_qs, urlparse
 
 from nassaucli.infra.http import curl_session
 
 SPALLA_CONFIG = "https://beyond.spalla.io/cache/config/{vid}"
 _LADDER = [240, 360, 480, 720, 1080]
+
+# Hosts de player de vídeo conhecidos (substring do netloc) — usado por
+# `ava_download._dl_page` pra distinguir uma webaula que É uma gravação de
+# vídeo de uma que só convida pra uma reunião externa (Teams/Zoom).
+_VIDEO_HOSTS = ("spalla", "liquidplatform.com")
+
+
+def e_host_de_video(url):
+    host = urlparse(url).netloc.lower()
+    return any(h in host for h in _VIDEO_HOSTS)
 
 
 def _video_id(embed_url):
@@ -78,3 +91,22 @@ def resolve_video(embed_url, client=None, quality="max"):
         "available": avail,
         "name": cfg.get("lm_live_nome"),
     }
+
+
+def download_hls(m3u8_url, dest_path):
+    """Fallback via ffmpeg para HLS (quando não há MP4 direto). Vivia em
+    `media/files.py` — mudou pra cá porque é conhecimento de vídeo (m3u8,
+    `-bsf:a aac_adtstoasc`), não de download genérico; `files.py` trata
+    bytes como opacos em todo o resto do módulo."""
+    if not shutil.which("ffmpeg"):
+        raise RuntimeError(
+            "Vídeo só disponível em HLS e o ffmpeg não está instalado. "
+            "Instale o ffmpeg para baixar este vídeo."
+        )
+    if os.path.exists(dest_path) and os.path.getsize(dest_path) > 0:
+        return {"skipped": True, "path": dest_path}
+    os.makedirs(os.path.dirname(dest_path) or ".", exist_ok=True)
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", m3u8_url,
+           "-c", "copy", "-bsf:a", "aac_adtstoasc", dest_path]
+    subprocess.run(cmd, check=True)
+    return {"skipped": False, "path": dest_path}

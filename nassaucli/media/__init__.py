@@ -5,8 +5,9 @@ linhas misturando vídeo/download genérico/resposta HTTP/SCORM):
 
 - `media.responses` — helpers de resposta HTTP (is_download, nome de
   arquivo, redirect client-side, sanitização de nome).
-- `media.files`     — download genérico (streaming, escrita atômica, HLS).
-- `media.video`     — resolução de embed Sambatech/Spalla.
+- `media.files`     — download genérico (streaming, escrita atômica).
+- `media.video`     — resolução de embed Sambatech/Spalla, e `download_hls`
+  (fallback via ffmpeg — é conhecimento de vídeo, não de download genérico).
 - `media.scorm`     — espelhamento de pacotes SCORM.
 
 Este `__init__.py` reexporta a API pública (e alguns privados ainda
@@ -17,7 +18,6 @@ continue funcionando exatamente como antes da divisão.
 from nassaucli.media.files import (  # noqa: F401
     _gravar,
     download,
-    download_hls,
     download_with_fallback,
     salvar_ou_seguir_redirect,
     save_response,
@@ -34,4 +34,4 @@ from nassaucli.media.scorm import (  # noqa: F401
     mirror_scorm,
     write_scorm_launcher,
 )
-from nassaucli.media.video import resolve_video  # noqa: F401
+from nassaucli.media.video import download_hls, e_host_de_video, resolve_video  # noqa: F401
