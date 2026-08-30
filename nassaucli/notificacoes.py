@@ -27,7 +27,7 @@ filtram de verdade. "Marcar todas como lidas" é mutante e também não entra.
 
 import re
 
-from nassaucli import dom, extract, postback
+from nassaucli import dom, extract, postback, tela
 from nassaucli.constants import HOST_ALUNO
 
 NOTIFICACOES_PATH = "/aluno/NotificacoesBoaAcademicoFront.aspx"
@@ -43,35 +43,26 @@ class NotificacaoError(RuntimeError):
 
 
 def _html_atual(portal):
-    return portal.get(
-        NOTIFICACOES_PATH, host=HOST_ALUNO, params={"isAlunoAtivo": "True"}, timeout=90
-    ).text
+    return tela.html(portal, NOTIFICACOES_PATH, host=HOST_ALUNO, params={"isAlunoAtivo": "True"})
 
 
 def listar(portal, html=None):
     """Notificações da tela dedicada (linha vazia == lista vazia, não erro)."""
-    if html is None:
-        html = _html_atual(portal)
-    tabela = dom.por_sufixo_de_id(html, "wtNotificacaoPortalTable", tag="table")
-    if tabela is None:
-        raise NotificacaoError(
-            'Tabela de notificações não encontrada em '
-            f"{NOTIFICACOES_PATH} (o portal pode ter mudado)."
-        )
-    tb = dom.tabela_como_dict(tabela)
-    out = []
-    for linha in tb["rows"]:
-        valores = [v for v in linha.values() if v]
-        if len(valores) == 1 and _PLACEHOLDER in valores[0]:
-            continue
-        out.append(linha)
-    return out
+    html = tela.html_ou(
+        portal, html, NOTIFICACOES_PATH, host=HOST_ALUNO, params={"isAlunoAtivo": "True"},
+    )
+    t = tela.tabela(
+        html, "wtNotificacaoPortalTable", erro=NotificacaoError,
+        nome="de notificações", contexto=NOTIFICACOES_PATH,
+    )
+    return tela.linhas_uteis(t, _PLACEHOLDER)
 
 
 def contagem(portal, html=None):
     """O "N registros" do rodapé da tabela."""
-    if html is None:
-        html = _html_atual(portal)
+    html = tela.html_ou(
+        portal, html, NOTIFICACOES_PATH, host=HOST_ALUNO, params={"isAlunoAtivo": "True"},
+    )
     m = _REGISTROS.search(dom.texto(html))
     if not m:
         raise NotificacaoError(f"Rodapé de registros não encontrado em {NOTIFICACOES_PATH}.")
@@ -85,7 +76,7 @@ def sino(portal):
     HTML (visíveis primeiro, o sino de verdade vem antes do widget morto que
     o negativo antigo testava por engano); aceita o primeiro cujo delta
     realmente traga o painel."""
-    html = portal.get(MENU_PATH, host=HOST_ALUNO, timeout=90).text
+    html = tela.html(portal, MENU_PATH, host=HOST_ALUNO)
     candidatos = postback.encontrar(html, "Notificações", mecanismo="osajax")
     if not candidatos:
         raise NotificacaoError('Nenhum alvo "Notificações" encontrado em MeuCursoHome.aspx.')

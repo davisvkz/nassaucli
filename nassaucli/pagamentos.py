@@ -32,7 +32,7 @@ pagamento de cartão de verdade, o que fica decididamente fora de escopo.
 Nenhum efeito colateral observado (as cobranças continuam iguais depois).
 """
 
-from nassaucli import dom, postback, textmatch
+from nassaucli import dom, postback, tela, textmatch
 from nassaucli.constants import HOST_ALUNO
 from nassaucli.endpoints import get as get_screen
 
@@ -50,13 +50,10 @@ def _path():
 
 
 def _tabela_apagar(html):
-    tabela = dom.por_sufixo_de_id(html, "wtTab_Apagar_table", tag="table")
-    if tabela is None:
-        raise PagamentosError(
-            "Tabela \"A pagar\" não encontrada em LinkTelaPagamentos.aspx "
-            "(a tela pode ter mudado)."
-        )
-    return tabela
+    return tela.tabela(
+        html, "wtTab_Apagar_table", erro=PagamentosError,
+        nome='"A pagar"', contexto="LinkTelaPagamentos.aspx",
+    )
 
 
 def _linhas_apagar(html):

@@ -34,7 +34,7 @@ da tela abrem um processo de estágio NOVO (mutante) — não há comando para
 isso.
 """
 
-from nassaucli import dom, media, postback
+from nassaucli import dom, media, postback, tela
 from nassaucli.constants import HOST_ALUNO
 
 ESTAGIOS_PATH = "/Estagios/"
@@ -55,39 +55,24 @@ class MaterialNaoEncontrado(EstagioError):
 
 
 def _html_atual(portal):
-    return portal.get(ESTAGIOS_PATH, host=HOST_ALUNO, timeout=90).text
+    return tela.html(portal, ESTAGIOS_PATH, host=HOST_ALUNO)
 
 
 def processos(portal, html=None):
     """Lista de processos de estágio (linha vazia == lista vazia, não erro)."""
-    if html is None:
-        html = _html_atual(portal)
-    tabela = dom.por_sufixo_de_id(html, "wtTableEstagioProcessos", tag="table")
-    if tabela is None:
-        raise EstagioError(
-            'Tabela "Lista de processos" não encontrada em /Estagios/ '
-            "(o portal pode ter mudado)."
-        )
-    linhas = dom.tabela_como_dict(tabela)["rows"]
-    out = []
-    for linha in linhas:
-        valores = [v for v in linha.values() if v]
-        if len(valores) == 1 and "Nenhum processo encontrado" in valores[0]:
-            continue
-        out.append(linha)
-    return out
+    html = tela.html_ou(portal, html, ESTAGIOS_PATH, host=HOST_ALUNO)
+    t = tela.tabela(
+        html, "wtTableEstagioProcessos", erro=EstagioError,
+        nome='"Lista de processos"', contexto="/Estagios/",
+    )
+    return tela.linhas_uteis(t, "Nenhum processo encontrado")
 
 
 def materiais(portal, html=None):
     """Catálogo de "Materiais de Apoio" cruzado com o que a página tem agora."""
-    if html is None:
-        html = _html_atual(portal)
-    rotulos_vivos = {t["texto"] for t in postback.targets(html)}
-    rotulos_vivos |= set(_hrefs_com_texto(html))
-    return [
-        {"slug": slug, "rotulo": rotulo, "disponivel": rotulo in rotulos_vivos}
-        for slug, rotulo in MATERIAIS.items()
-    ]
+    html = tela.html_ou(portal, html, ESTAGIOS_PATH, host=HOST_ALUNO)
+    rotulos_vivos = tela.rotulos_vivos_de(html) | set(_hrefs_com_texto(html))
+    return tela.cruzar_catalogo(MATERIAIS, rotulos_vivos)
 
 
 def _hrefs_com_texto(html):
@@ -111,22 +96,17 @@ def baixar_guia(portal, saida):
             portal, ESTAGIOS_PATH, html, MATERIAIS["guia"],
             host=HOST_ALUNO, mutante=False,
         )
+    except postback.AlvoNaoEncontrado as exc:
+        raise MaterialNaoEncontrado(str(exc)) from exc
     except postback.PostbackError as exc:
-        if "Nenhum link encontrado" in str(exc):
-            raise MaterialNaoEncontrado(str(exc)) from exc
         raise EstagioError(str(exc)) from exc
 
     resp = resultado["resp"]
     dest_path = f"{saida.rstrip('/')}/guia-de-estagio.pdf"
-    if media.is_download(resp):
-        info = media.save_response_as(resp, dest_path)
-    else:
-        url = media.url_de_redirect_js(resp.text)
-        if not url:
-            raise EstagioError(
-                'O postback do guia não devolveu um arquivo nem um link para um.'
-            )
-        info = media.download(url, dest_path, client=portal.client)
+    info = media.salvar_ou_seguir_redirect(
+        resp, dest_path, portal=portal, erro=EstagioError,
+        mensagem="O postback do guia não devolveu um arquivo nem um link para um.",
+    )
     info["nome"] = "guia-de-estagio.pdf"
     info["slug"] = "guia"
     return info

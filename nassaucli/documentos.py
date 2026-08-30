@@ -38,7 +38,7 @@ que isso não é bug da CLI.
 
 import time
 
-from nassaucli import dom, media, postback
+from nassaucli import dom, media, postback, tela
 from nassaucli.constants import HOST_ALUNO
 
 RELATORIOS_PATH = "/portalaluno/Relatorios.aspx"
@@ -67,7 +67,7 @@ class DocumentoNaoEncontrado(DocumentoError):
 
 
 def _html_atual(portal):
-    return portal.get(RELATORIOS_PATH, host=HOST_ALUNO, timeout=90).text
+    return tela.html(portal, RELATORIOS_PATH, host=HOST_ALUNO)
 
 
 def listar(portal):
@@ -76,11 +76,7 @@ def listar(portal):
     `disponivel: False` sinaliza drift (o rótulo sumiu de `Relatorios.aspx`,
     provavelmente porque o portal mudou o texto do link)."""
     html = _html_atual(portal)
-    rotulos_vivos = {t["texto"] for t in postback.targets(html)}
-    return [
-        {"slug": slug, "rotulo": rotulo, "disponivel": rotulo in rotulos_vivos}
-        for slug, rotulo in CATALOGO.items()
-    ]
+    return tela.cruzar_catalogo(CATALOGO, tela.rotulos_vivos_de(html))
 
 
 def _resolver_rotulo(chave):
@@ -95,9 +91,9 @@ def baixar(portal, chave, saida):
     try:
         resultado = postback.clicar(portal, RELATORIOS_PATH, html, rotulo,
                                     host=HOST_ALUNO, mutante=False)
+    except postback.AlvoNaoEncontrado as exc:
+        raise DocumentoNaoEncontrado(str(exc)) from exc
     except postback.PostbackError as exc:
-        if "Nenhum link encontrado" in str(exc):
-            raise DocumentoNaoEncontrado(str(exc)) from exc
         raise DocumentoError(str(exc)) from exc
 
     resp = resultado["resp"]
@@ -107,16 +103,13 @@ def baixar(portal, chave, saida):
     nome_base = media.safe_name(chave if chave in CATALOGO else rotulo)
     dest_path = f"{saida.rstrip('/')}/{nome_base}.pdf"
 
-    if media.is_download(resp):
-        info = media.save_response_as(resp, dest_path)
-    else:
-        url = media.url_de_redirect_js(resp.text)
-        if not url:
-            raise DocumentoError(
-                f"{rotulo!r}: o postback não devolveu um arquivo nem um link para um "
-                "(pode ser que a declaração exija dados que este aluno não tem)."
-            )
-        info = media.download(url, dest_path, client=portal.client)
+    info = media.salvar_ou_seguir_redirect(
+        resp, dest_path, portal=portal, erro=DocumentoError,
+        mensagem=(
+            f"{rotulo!r}: o postback não devolveu um arquivo nem um link para um "
+            "(pode ser que a declaração exija dados que este aluno não tem)."
+        ),
+    )
     info["nome"] = nome_base + ".pdf"
 
     info["slug"] = chave if chave in CATALOGO else None
@@ -139,7 +132,7 @@ def baixar_tudo(portal, saida, pausa=0.8):
 
 
 def _html_comprovante(portal):
-    return portal.get(COMPROVANTE_PATH, host=HOST_ALUNO, timeout=90).text
+    return tela.html(portal, COMPROVANTE_PATH, host=HOST_ALUNO)
 
 
 def _select_periodo(html):
@@ -160,8 +153,7 @@ def _select_periodo(html):
 
 def periodos_comprovante(portal, html=None):
     """Períodos letivos com comprovante de renovação disponível."""
-    if html is None:
-        html = _html_comprovante(portal)
+    html = tela.html_ou(portal, html, COMPROVANTE_PATH, host=HOST_ALUNO)
     _nome, opcoes = _select_periodo(html)
     return opcoes
 
@@ -197,16 +189,13 @@ def baixar_comprovante(portal, periodo, saida):
 
     nome_base = f"comprovante-renovacao-{periodo}"
     dest_path = f"{saida.rstrip('/')}/{nome_base}.pdf"
-    if media.is_download(resp):
-        info = media.save_response_as(resp, dest_path)
-    else:
-        url = media.url_de_redirect_js(resp.text)
-        if not url:
-            raise DocumentoError(
-                f"O postback do comprovante de {periodo} não devolveu um arquivo "
-                "nem um link para um."
-            )
-        info = media.download(url, dest_path, client=portal.client)
+    info = media.salvar_ou_seguir_redirect(
+        resp, dest_path, portal=portal, erro=DocumentoError,
+        mensagem=(
+            f"O postback do comprovante de {periodo} não devolveu um arquivo "
+            "nem um link para um."
+        ),
+    )
     info["nome"] = nome_base + ".pdf"
     info["periodo"] = periodo
     return info

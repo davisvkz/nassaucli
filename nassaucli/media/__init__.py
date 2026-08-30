@@ -19,6 +19,7 @@ from nassaucli.media.files import (  # noqa: F401
     download,
     download_hls,
     download_with_fallback,
+    salvar_ou_seguir_redirect,
     save_response,
     save_response_as,
 )

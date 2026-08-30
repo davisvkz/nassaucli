@@ -39,6 +39,12 @@ class PostbackError(RuntimeError):
     pass
 
 
+class AlvoNaoEncontrado(PostbackError):
+    """Nenhum candidato casou com o rótulo pedido — distinta de outras falhas
+    de postback para que os chamadores parem de farejar `"Nenhum link
+    encontrado" in str(exc)` (acoplamento pelo texto da mensagem abaixo)."""
+
+
 def form_state(html, *, path=""):
     """Todos os hidden inputs do form, prontos para reenvio. `html` aceita
     `str` ou um nó já recortado (ex.: uma `<tr>`)."""
@@ -230,7 +236,7 @@ def clicar(portal, path, html, rotulo, *, host=None, mutante=False,
     """
     candidatos = encontrar(html, rotulo, incluir_deprecated=incluir_deprecated)
     if not candidatos:
-        raise PostbackError(f"Nenhum link encontrado para {rotulo!r} em {path}.")
+        raise AlvoNaoEncontrado(f"Nenhum link encontrado para {rotulo!r} em {path}.")
 
     if mutante:
         if len(candidatos) > 1:

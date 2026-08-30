@@ -9,7 +9,7 @@ from rich.console import Console
 from rich.progress import BarColumn, DownloadColumn, Progress, TextColumn, TimeRemainingColumn
 
 from nassaucli.infra.http import curl_session
-from nassaucli.media.responses import nome_do_response
+from nassaucli.media.responses import is_download, nome_do_response, url_de_redirect_js
 
 
 def download_with_fallback(urls, dest_path, client=None):
@@ -81,6 +81,28 @@ def save_response_as(resp, dest_path):
         return len(resp.content)
 
     return _gravar(dest_path, _escrever)
+
+
+def salvar_ou_seguir_redirect(
+    resp, dest_path, *, portal, erro,
+    mensagem="O postback não devolveu um arquivo nem um link para um.",
+):
+    """A resposta de um postback é o arquivo (`is_download`) ou HTML que só
+    aponta pra ele via redirect client-side (`url_de_redirect_js`) — o padrão
+    repetido em `documentos.baixar`/`baixar_comprovante`/`estagios.baixar_guia`.
+    Se nenhum dos dois, levanta `erro(mensagem)` (a exceção de domínio de
+    quem chamou; este módulo não conhece `DocumentoError`/`EstagioError`).
+
+    Recebe `portal` (não `portal.client` já resolvido): só o ramo de redirect
+    precisa de `.client`, e alguns testes passam um `FakeClient` cru — sem
+    `.client` — exatamente para o ramo de download direto; resolver
+    `portal.client` cedo quebraria isso mesmo sem usá-lo."""
+    if is_download(resp):
+        return save_response_as(resp, dest_path)
+    url = url_de_redirect_js(resp.text)
+    if not url:
+        raise erro(mensagem)
+    return download(url, dest_path, client=portal.client)
 
 
 def save_response(resp, dest_dir, fallback="documento"):

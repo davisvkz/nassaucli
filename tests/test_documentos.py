@@ -4,6 +4,7 @@ import pytest
 
 from nassaucli import documentos
 from nassaucli import postback as postback_mod
+from nassaucli.media import files as media_files
 
 FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures")
 
@@ -23,7 +24,7 @@ class _FakePortal:
     def __init__(self, html):
         self._html = html
 
-    def get(self, path, host=None, timeout=45):
+    def get(self, path, host=None, params=None, timeout=45):
         return _Resp(self._html)
 
 
@@ -65,14 +66,15 @@ def test_baixar_comprovante_sem_periodo_usa_o_mais_recente(monkeypatch, comprova
         return _Resp('<a href="javascript:__osredirect(\'https://x/comprovante.pdf\')">x</a>')
 
     monkeypatch.setattr(postback_mod, "submit", _fake_submit)
+    # `salvar_ou_seguir_redirect` (media/files.py) fecha sobre estes nomes no
+    # próprio módulo — patchear `documentos.media.X` não alcançaria a lógica,
+    # que agora mora dentro de `media.files`, não em `documentos.py`.
+    monkeypatch.setattr(media_files, "is_download", lambda resp: False)
     monkeypatch.setattr(
-        documentos.media, "is_download", lambda resp: False
+        media_files, "url_de_redirect_js", lambda html: "https://x/comprovante.pdf"
     )
     monkeypatch.setattr(
-        documentos.media, "url_de_redirect_js", lambda html: "https://x/comprovante.pdf"
-    )
-    monkeypatch.setattr(
-        documentos.media, "download",
+        media_files, "download",
         lambda url, dest, client=None: {"skipped": False, "path": dest, "size": 1},
     )
 
