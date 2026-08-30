@@ -205,7 +205,7 @@ SSO (sem senha). O grupo `ava` lista o conteúdo e **baixa as aulas/materiais**.
 nassau ava login                 # autentica e mostra a disciplina atual
 nassau ava whoami --table        # identidade no Ser Connect (alias, matrícula, e-mail)
 nassau ava unidades --table      # lista as unidades
-nassau ava conteudo              # arquivos/vídeos da disciplina
+nassau ava conteudo              # arquivos/vídeos/webaulas (ao vivo e gravadas, link do Teams) da disciplina
 nassau ava conteudo --unidade <uuid>   # vídeos + SCORM de uma unidade
 nassau ava progresso | professores | tutoriais | weblinks
 nassau ava desempenho --table    # notas por atividade (AV1/AV2/AOL...) e pendências, via AVA
@@ -316,6 +316,13 @@ acima. `/my-performance` e o **mural de avisos** (`/discipline/notifications`)
 também saíram: a 4ª rodada baixou os chunks JS reais do Next.js (não só o SDK
 de feature flags, capturado sem querer nas rodadas anteriores) e achou as
 duas chamadas — ver `nassau ava desempenho` e `nassau ava mural`.
+
+`/discipline/progress` e `/discipline/teachers` já eram só o que pareciam
+(nenhuma rota nova sobrou pra achar), mas cavar mais fundo em `discipline()`
+achou um bug: as **webaulas** (aula ao vivo e gravações, link do Teams)
+ficavam num array `weblessonsContent` que `ava conteudo` nunca lia. Corrigido
+— agora aparecem com `type: "WEBLESSONS"` e os campos `url`/`start_date`/
+`status`/`recording`.
 
 ## Notas
 

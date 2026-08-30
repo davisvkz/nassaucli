@@ -33,6 +33,14 @@ ARVORE = {
             "organization": [
                 {"content_type": "WEBLESSONS", "uuid": "w1", "name": "Live 1"},
             ],
+            # achado cavando a árvore além de progress/teachers: aulas ao
+            # vivo/gravadas ficam num array IRMÃO de `content`/`organization`,
+            # não dentro dele — o walk original nunca descia aqui.
+            "weblessonsContent": [
+                {"content_type": "WEBLESSONS", "uuid": "live1", "name": "Aula Virtual 01/09",
+                 "url": "https://teams.microsoft.com/l/meetup-join/xyz",
+                 "start_date": "2026-09-01", "status": "SCHEDULED", "recording": 0},
+            ],
         },
         # material de nível de disciplina, fora de qualquer unidade:
         {"content_type": "FILES", "uuid": "f2", "name": "Ementa.pdf"},
@@ -67,6 +75,23 @@ def test_iter_leaves_discipline_level_file_has_no_unit():
     top = next(l for l in leaves if l["uuid"] == "f2")
     assert top["unit_uuid"] is None
     assert top["unit_name"] is None
+
+
+def test_iter_leaves_finds_weblessons_content_sibling_array():
+    """`weblessonsContent` é um array IRMÃO de `content`/`organization`, não
+    um filho — o walk original não descia nele (ficava invisível pra
+    `ava conteudo`). Só essa fonte carrega url/start_date/status/recording."""
+    leaves = ava.iter_leaves(ARVORE)
+    live = next(l for l in leaves if l["uuid"] == "live1")
+    assert live["type"] == "WEBLESSONS"
+    assert live["unit_uuid"] == "u2"  # está sob a UNITS que a contém, como content/organization
+    assert live["url"] == "https://teams.microsoft.com/l/meetup-join/xyz"
+    assert live["status"] == "SCHEDULED"
+    assert live["recording"] == 0
+    # WEBLESSONS de dentro de `content`/`organization` (sem essas chaves no
+    # nó de origem) continuam com os campos extras em None, não quebram:
+    w1 = next(l for l in leaves if l["uuid"] == "w1")
+    assert w1["url"] is None
 
 
 def test_iter_units_and_iter_leaves_tolerate_bare_list_root():

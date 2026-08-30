@@ -75,6 +75,19 @@ por MeuCursoHome.aspx) e `/education_level_links` (um único link externo,
 "Trilha Despertar") — ambos acessíveis via `raw()` se algum dia forem úteis,
 sem justificar um método dedicado ainda. Com isso a API de conteúdo do Ser
 Connect segue mapeada por completo.
+
+Um terceiro achado, pedindo pra cavar mais fundo em `/discipline/progress`
+e `/discipline/teachers`: os dois já eram só o que pareciam (`progress` é um
+inteiro isolado, `teachers` é o roster completo — nenhuma variante de rota
+sobrou pra achar). Mas a mesma escavação, olhando a árvore inteira de
+`discipline()` em busca de campos "progress/status/finished", achou um bug
+de cobertura: `weblessonsContent` é um array IRMÃO de `content`/
+`organization` em cada nó — as aulas ao vivo (link do Teams, `start_date`,
+`status` `SCHEDULED`/`INITIATED`, `recording`) — e `iter_leaves()` nunca
+descia nele. Corrigido: agora emite essas folhas com os campos extras
+`url`/`start_date`/`status`/`recording` (`None` nas `WEBLESSONS` que vêm de
+dentro de `content`, que não têm esses campos). `ava_download` nunca soube
+baixar `WEBLESSONS` (só `FILES`/`PAGES`), então isso não afeta `ava baixar`.
 """
 
 import time
@@ -395,21 +408,44 @@ def iter_leaves(discipline):
 
     `PAGES` são "webaulas" — uma página com um link (geralmente pra gravação
     Spalla de uma aula ao vivo) em `page["body"]` (HTML); ver `AVA.page()`.
+
+    `WEBLESSONS` tem DUAS fontes na árvore de `discipline()`, achadas em
+    momentos diferentes: dentro de `content` (mesmo tratamento de sempre,
+    sem campos extras) e em `weblessonsContent` — um array separado por nó
+    (achado só cavando a árvore inteira pedindo mais dado de `progress`/
+    `teachers`; ficava invisível porque o walk original só descia por
+    `content`/`organization`/`children`). Essa segunda fonte é a aula ao vivo
+    de verdade: link do Teams em `url`, `start_date`, `status`
+    (`SCHEDULED`/`INITIATED`) e `recording` (1 quando já é a gravação, não o
+    aviso da aula futura) — por isso ganha campos extra que as `WEBLESSONS`
+    de `content` não têm (ficam `None` lá). `ava_download.baixar_disciplina`
+    só sabe baixar `FILES`/`PAGES`; `WEBLESSONS` sempre foi ignorado no
+    download, então expor mais entradas dela não muda `ava baixar`.
     """
     out = []
+
+    def emit(node, ct, unit):
+        out.append({
+            "type": ct,
+            "uuid": node.get("uuid"),
+            "name": node.get("name"),
+            "unit_uuid": (unit or {}).get("uuid") if unit else None,
+            "unit_name": (unit or {}).get("name") if unit else None,
+            "url": node.get("url"),
+            "start_date": node.get("start_date"),
+            "status": node.get("status"),
+            "recording": node.get("recording"),
+        })
 
     def walk(node, unit=None):
         if isinstance(node, dict):
             ct = node.get("content_type")
             cur_unit = node if ct == "UNITS" else unit
             if ct in ("FILES", "WEBLESSONS", "PAGES"):
-                out.append({
-                    "type": ct,
-                    "uuid": node.get("uuid"),
-                    "name": node.get("name"),
-                    "unit_uuid": (unit or {}).get("uuid") if unit else None,
-                    "unit_name": (unit or {}).get("name") if unit else None,
-                })
+                emit(node, ct, unit)
+            if isinstance(node.get("weblessonsContent"), list):
+                for w in node["weblessonsContent"]:
+                    emit(w, w.get("content_type", "WEBLESSONS"), cur_unit)
             for key in ("content", "organization", "children"):
                 if isinstance(node.get(key), list):
                     for c in node[key]:
